@@ -23,7 +23,7 @@ object AppConstants {
         "ফকিরা মুড়া বালুর চর"
     )
 
-    val PRESET_BILL_AMOUNTS: List<Int> = listOf(600, 700, 800, 900, 1000)
+    val PRESET_BILL_AMOUNTS: List<Int> = listOf(500, 600, 700, 800, 900, 1000)
 
     val EXPENSE_CATEGORIES_BN: List<String> = listOf(
         "ইন্টারনেট ব্যান্ডউইথ",
