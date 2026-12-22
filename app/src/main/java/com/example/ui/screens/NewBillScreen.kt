@@ -96,7 +96,7 @@ fun NewBillScreen(
     var idSuffix by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
     var selectedAddress by remember { mutableStateOf(AppConstants.FIXED_AREAS.first()) }
-    var amountOption by remember { mutableStateOf("600") }
+    var amountOption by remember { mutableStateOf("500") }
     var customAmountText by remember { mutableStateOf("") }
     var collectionDate by remember { mutableStateOf(DateUtils.todayIso()) }
 
@@ -139,7 +139,7 @@ fun NewBillScreen(
         idSuffix = ""
         customerName = ""
         selectedAddress = AppConstants.FIXED_AREAS.first()
-        amountOption = "600"
+        amountOption = "500"
         customAmountText = ""
         collectionDate = DateUtils.todayIso()
         loadedCustomer = null
