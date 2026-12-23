@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.util.CredentialCipher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -29,7 +30,10 @@ data class AppPrefsState(
     val lastActiveEpochMillis: Long = 0L,
     val notificationsEnabled: Boolean = true,
     val reminderHour: Int = 9,
-    val reminderMinute: Int = 0
+    val reminderMinute: Int = 0,
+    val rememberCredentials: Boolean = false,
+    val savedUsername: String = "",
+    val savedPassword: String = ""
 )
 
 class AppPreferences(private val context: Context) {
@@ -47,6 +51,9 @@ class AppPreferences(private val context: Context) {
         val NOTIFICATIONS_ENABLED = booleanPreferencesKey("notifications_enabled")
         val REMINDER_HOUR = intPreferencesKey("reminder_hour")
         val REMINDER_MINUTE = intPreferencesKey("reminder_minute")
+        val REMEMBER_CREDENTIALS = booleanPreferencesKey("remember_credentials")
+        val SAVED_USERNAME = stringPreferencesKey("saved_username")
+        val SAVED_PASSWORD_ENC = stringPreferencesKey("saved_password_enc")
     }
 
     val state: Flow<AppPrefsState> = context.dataStore.data.map { prefs ->
@@ -62,7 +69,10 @@ class AppPreferences(private val context: Context) {
             lastActiveEpochMillis = prefs[Keys.LAST_ACTIVE_MS] ?: 0L,
             notificationsEnabled = prefs[Keys.NOTIFICATIONS_ENABLED] ?: true,
             reminderHour = prefs[Keys.REMINDER_HOUR] ?: 9,
-            reminderMinute = prefs[Keys.REMINDER_MINUTE] ?: 0
+            reminderMinute = prefs[Keys.REMINDER_MINUTE] ?: 0,
+            rememberCredentials = prefs[Keys.REMEMBER_CREDENTIALS] ?: false,
+            savedUsername = prefs[Keys.SAVED_USERNAME] ?: "",
+            savedPassword = prefs[Keys.SAVED_PASSWORD_ENC]?.let { CredentialCipher.decrypt(it) } ?: ""
         )
     }
 
@@ -91,13 +101,31 @@ class AppPreferences(private val context: Context) {
         context.dataStore.edit { it[Keys.LAST_ACTIVE_MS] = now }
     }
 
+    suspend fun saveRememberedCredentials(remember: Boolean, username: String, password: String) {
+        context.dataStore.edit {
+            it[Keys.REMEMBER_CREDENTIALS] = remember
+            if (remember) {
+                it[Keys.SAVED_USERNAME] = username.trim()
+                it[Keys.SAVED_PASSWORD_ENC] = CredentialCipher.encrypt(password)
+            } else {
+                it.remove(Keys.SAVED_USERNAME)
+                it.remove(Keys.SAVED_PASSWORD_ENC)
+            }
+        }
+    }
+
     suspend fun updatePassword(newUsername: String?, newPassword: String) {
         context.dataStore.edit {
+            val finalUser = if (!newUsername.isNullOrBlank()) newUsername.trim() else it[Keys.USERNAME] ?: AppConstants.DEFAULT_USERNAME
             if (!newUsername.isNullOrBlank()) {
-                it[Keys.USERNAME] = newUsername.trim()
+                it[Keys.USERNAME] = finalUser
             }
             it[Keys.PASSWORD_HASH] = hashSecret(newPassword)
             it[Keys.IS_DEFAULT_CREDENTIALS] = false
+            if (it[Keys.REMEMBER_CREDENTIALS] == true) {
+                it[Keys.SAVED_USERNAME] = finalUser
+                it[Keys.SAVED_PASSWORD_ENC] = CredentialCipher.encrypt(newPassword)
+            }
         }
     }
 

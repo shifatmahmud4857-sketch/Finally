@@ -36,6 +36,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -84,14 +86,22 @@ import kotlinx.coroutines.launch
 @Composable
 fun LoginScreen(
     isDefaultCredentials: Boolean,
+    initialUsername: String = "",
+    initialPassword: String = "",
+    initialRemember: Boolean = false,
     onToggleLanguage: () -> Unit,
-    onLogin: suspend (String, String) -> Boolean
+    onLogin: suspend (String, String, Boolean) -> Boolean
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
 
-    var username by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
+    var username by remember(initialUsername, initialRemember) {
+        mutableStateOf(if (initialRemember) initialUsername else "")
+    }
+    var password by remember(initialPassword, initialRemember) {
+        mutableStateOf(if (initialRemember) initialPassword else "")
+    }
+    var rememberMe by remember(initialRemember) { mutableStateOf(initialRemember) }
     var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
 
@@ -276,12 +286,39 @@ fun LoginScreen(
                         .testTag("login_password_input")
                 )
 
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { rememberMe = !rememberMe }
+                        .padding(vertical = 2.dp)
+                        .testTag("login_remember_row"),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = rememberMe,
+                        onCheckedChange = { rememberMe = it },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = RoyalBlue,
+                            uncheckedColor = TextMuted
+                        ),
+                        modifier = Modifier.testTag("login_remember_checkbox")
+                    )
+                    Text(
+                        text = strings.rememberCredentials,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = TextDarkNavy,
+                            fontWeight = FontWeight.Medium
+                        )
+                    )
+                }
+
                 errorMsg?.let { DangerAlertBanner(text = it) }
 
                 Button(
                     onClick = {
                         scope.launch {
-                            val ok = onLogin(username, password)
+                            val ok = onLogin(username, password, rememberMe)
                             if (!ok) errorMsg = strings.invalidCredentials
                         }
                     },

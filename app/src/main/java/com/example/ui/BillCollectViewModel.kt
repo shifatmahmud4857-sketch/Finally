@@ -150,9 +150,10 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { preferences.setLanguage(code) }
     }
 
-    suspend fun login(username: String, password: String): Boolean {
+    suspend fun login(username: String, password: String, remember: Boolean): Boolean {
         val ok = preferences.verifyCredentials(username, password)
         if (ok) {
+            preferences.saveRememberedCredentials(remember, username, password)
             preferences.setLoggedIn(true)
         }
         return ok

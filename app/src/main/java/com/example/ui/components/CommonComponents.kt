@@ -18,7 +18,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
@@ -231,53 +235,107 @@ fun CustomerIdInputField(
     supportingText: String? = null,
     modifier: Modifier = Modifier
 ) {
-    OutlinedTextField(
-        value = suffix,
-        onValueChange = { raw ->
-            // Strip any accidental prefix and keep digits/alphanumeric suffix only
-            val cleaned = raw
-                .uppercase()
-                .removePrefix(AppConstants.CUSTOMER_ID_PREFIX)
-                .filter { it.isDigit() }
-                .take(8)
-            onSuffixChange(cleaned)
-        },
-        enabled = enabled,
-        singleLine = true,
-        isError = isError,
-        label = { Text(label) },
-        placeholder = { Text(hint, color = TextMuted) },
-        leadingIcon = {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = NavyPrimary,
-                modifier = Modifier.padding(start = 8.dp, end = 4.dp)
+    var isFocused by remember { mutableStateOf(false) }
+    val borderColor = when {
+        isError -> DangerRed
+        isFocused -> RoyalBlue
+        else -> BorderSlate
+    }
+    val borderWidth = if (isFocused || isError) 1.5.dp else 1.dp
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.titleSmall.copy(
+                fontWeight = FontWeight.SemiBold,
+                color = TextDarkNavy
+            )
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(58.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (enabled) SurfaceWhite else Color(0xFFF1F5F9))
+                .border(borderWidth, borderColor, RoundedCornerShape(14.dp)),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .fillMaxHeight()
+                    .background(NavyPrimary),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = AppConstants.CUSTOMER_ID_PREFIX,
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelLarge.copy(
+                    color = Color(0xFF93C5FD),
+                    style = MaterialTheme.typography.titleLarge.copy(
                         fontFamily = PlusJakartaSansFontFamily,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 21.sp
+                    )
                 )
             }
-        },
-        supportingText = supportingText?.let { msg -> { Text(msg) } },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        shape = RoundedCornerShape(14.dp),
-        colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = RoyalBlue,
-            unfocusedBorderColor = BorderSlate,
-            focusedContainerColor = SurfaceWhite,
-            unfocusedContainerColor = SurfaceWhite,
-            disabledContainerColor = Color(0xFFF1F5F9)
-        ),
-        modifier = modifier
-            .fillMaxWidth()
-            .testTag("customer_id_input")
-    )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .padding(horizontal = 16.dp),
+                contentAlignment = Alignment.CenterStart
+            ) {
+                if (suffix.isEmpty()) {
+                    Text(
+                        text = hint,
+                        color = TextMuted,
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = PlusJakartaSansFontFamily,
+                            fontSize = 18.sp
+                        )
+                    )
+                }
+                BasicTextField(
+                    value = suffix,
+                    onValueChange = { raw ->
+                        val cleaned = raw
+                            .uppercase()
+                            .removePrefix(AppConstants.CUSTOMER_ID_PREFIX)
+                            .filter { it.isDigit() }
+                            .take(8)
+                        onSuffixChange(cleaned)
+                    },
+                    enabled = enabled,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontFamily = PlusJakartaSansFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 18.sp,
+                        color = TextDarkNavy
+                    ),
+                    cursorBrush = SolidColor(RoyalBlue),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isFocused = it.isFocused }
+                        .testTag("customer_id_input")
+                )
+            }
+        }
+
+        if (supportingText != null) {
+            Text(
+                text = supportingText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (isError) DangerRed else TextMuted,
+                modifier = Modifier.padding(start = 4.dp)
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

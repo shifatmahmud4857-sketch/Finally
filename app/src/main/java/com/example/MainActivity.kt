@@ -94,8 +94,11 @@ class MainActivity : ComponentActivity() {
                             !prefs.isLoggedIn -> {
                                 LoginScreen(
                                     isDefaultCredentials = prefs.isDefaultCredentials,
+                                    initialUsername = prefs.savedUsername,
+                                    initialPassword = prefs.savedPassword,
+                                    initialRemember = prefs.rememberCredentials,
                                     onToggleLanguage = { viewModel.toggleLanguage() },
-                                    onLogin = { u, p -> viewModel.login(u, p) }
+                                    onLogin = { u, p, remember -> viewModel.login(u, p, remember) }
                                 )
                             }
                             prefs.isLocked -> {
