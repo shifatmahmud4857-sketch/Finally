@@ -35,6 +35,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -77,6 +79,8 @@ import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.TextDarkNavy
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.WarningOrange
+import com.example.ui.theme.WarningOrangeBg
 import com.example.util.DateUtils
 import com.example.util.LocalStrings
 import kotlinx.coroutines.delay
@@ -97,7 +101,8 @@ fun NewBillScreen(
         address: String,
         billAmount: Int,
         collectionDateIso: String,
-        allowSameMonthOverride: Boolean
+        allowSameMonthOverride: Boolean,
+        isPaymentGiven: Boolean
     ) -> SaveBillResult,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -114,6 +119,7 @@ fun NewBillScreen(
     var amountOption by remember { mutableStateOf("500") }
     var customAmountText by remember { mutableStateOf("") }
     var collectionDate by remember { mutableStateOf(DateUtils.todayIso()) }
+    var isPaymentGiven by remember { mutableStateOf(false) }
 
     var loadedCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
     var nameSearchActive by remember { mutableStateOf(false) }
@@ -208,6 +214,7 @@ fun NewBillScreen(
         amountOption = "500"
         customAmountText = ""
         collectionDate = DateUtils.todayIso()
+        isPaymentGiven = false
         loadedCustomer = null
         nameSearchActive = false
         errorMsg = null
@@ -228,7 +235,8 @@ fun NewBillScreen(
                 selectedAddress,
                 amount,
                 collectionDate,
-                allowSameMonthOverride
+                allowSameMonthOverride,
+                isPaymentGiven
             )) {
                 is SaveBillResult.Success -> {
                     val reminderDisplay = DateUtils.formatDisplayDate(res.reminderDate, strings.isBengali)
@@ -506,6 +514,92 @@ fun NewBillScreen(
                         errorMsg = null
                     }
                 )
+
+                // 6. Payment Status Radio Buttons (Yes / No)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                        .background(SurfaceWhite)
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = strings.paymentGivenQuestion,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = TextDarkNavy,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (isPaymentGiven) SuccessGreenBg else BackgroundIce)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (isPaymentGiven) SuccessGreen else BorderSlate,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { isPaymentGiven = true }
+                                .padding(end = 8.dp)
+                                .testTag("payment_given_yes"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = isPaymentGiven,
+                                onClick = { isPaymentGiven = true },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = SuccessGreen,
+                                    unselectedColor = TextMuted
+                                )
+                            )
+                            Text(
+                                text = strings.paymentYes,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = if (isPaymentGiven) SuccessGreen else TextDarkNavy,
+                                    fontWeight = if (isPaymentGiven) FontWeight.Bold else FontWeight.Medium
+                                )
+                            )
+                        }
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (!isPaymentGiven) WarningOrangeBg else BackgroundIce)
+                                .border(
+                                    width = 1.dp,
+                                    color = if (!isPaymentGiven) WarningOrange else BorderSlate,
+                                    shape = RoundedCornerShape(12.dp)
+                                )
+                                .clickable { isPaymentGiven = false }
+                                .padding(end = 8.dp)
+                                .testTag("payment_given_no"),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = !isPaymentGiven,
+                                onClick = { isPaymentGiven = false },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = WarningOrange,
+                                    unselectedColor = TextMuted
+                                )
+                            )
+                            Text(
+                                text = strings.paymentNo,
+                                style = MaterialTheme.typography.bodyMedium.copy(
+                                    color = if (!isPaymentGiven) WarningOrange else TextDarkNavy,
+                                    fontWeight = if (!isPaymentGiven) FontWeight.Bold else FontWeight.Medium
+                                )
+                            )
+                        }
+                    }
+                }
 
                 errorMsg?.let { DangerAlertBanner(text = it) }
                 successMsg?.let { SuccessAlertBanner(text = it) }

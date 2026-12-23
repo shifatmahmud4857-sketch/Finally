@@ -70,6 +70,7 @@ import com.example.R
 import com.example.data.AppConstants
 import com.example.ui.components.DangerAlertBanner
 import com.example.ui.components.DeveloperFooter
+import com.example.ui.components.PatternLockPad
 import com.example.ui.theme.BackgroundIce
 import com.example.ui.theme.BorderSlate
 import com.example.ui.theme.NavyDeep
@@ -81,6 +82,7 @@ import com.example.ui.theme.TextDarkNavy
 import com.example.ui.theme.TextMuted
 import com.example.ui.theme.TextSecondary
 import com.example.util.LocalStrings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -89,12 +91,16 @@ fun LoginScreen(
     initialUsername: String = "",
     initialPassword: String = "",
     initialRemember: Boolean = false,
+    hasPatternLock: Boolean = false,
     onToggleLanguage: () -> Unit,
-    onLogin: suspend (String, String, Boolean) -> Boolean
+    onLogin: suspend (String, String, Boolean) -> Boolean,
+    onLoginWithPattern: suspend (String) -> Boolean = { false },
+    onSetupPatternWithPassword: suspend (String, String) -> Boolean = { _, _ -> false }
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
 
+    var usePatternLogin by remember { mutableStateOf(false) }
     var username by remember(initialUsername, initialRemember) {
         mutableStateOf(if (initialRemember) initialUsername else "")
     }
@@ -104,6 +110,13 @@ fun LoginScreen(
     var rememberMe by remember(initialRemember) { mutableStateOf(initialRemember) }
     var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    // Pattern login / first-time setup states
+    var patternResetKey by remember { mutableStateOf(0) }
+    var patternError by remember { mutableStateOf(false) }
+    var patternSuccess by remember { mutableStateOf(false) }
+    var setupPassword by remember { mutableStateOf("") }
+    var firstDrawnPattern by remember { mutableStateOf<String?>(null) }
 
     Column(
         modifier = Modifier
@@ -223,117 +236,324 @@ fun LoginScreen(
                     )
                 }
 
-                if (isDefaultCredentials) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = SkyBlueSoft,
-                        modifier = Modifier.fillMaxWidth()
+                // Login method switcher: Password | Pattern Lock
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = BackgroundIce,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = strings.defaultCredsHint,
-                            color = NavyPrimary,
-                            style = MaterialTheme.typography.labelSmall,
-                            modifier = Modifier.padding(10.dp)
+                        val tabs = listOf(
+                            Triple(false, strings.loginWithPassword, "login_tab_password"),
+                            Triple(true, strings.loginWithPattern, "login_tab_pattern")
                         )
+                        tabs.forEach { (isPattern, label, tag) ->
+                            val selected = usePatternLogin == isPattern
+                            Surface(
+                                shape = RoundedCornerShape(9.dp),
+                                color = if (selected) NavyPrimary else Color.Transparent,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable {
+                                        usePatternLogin = isPattern
+                                        errorMsg = null
+                                        patternError = false
+                                        patternSuccess = false
+                                        firstDrawnPattern = null
+                                        patternResetKey++
+                                    }
+                                    .testTag(tag)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = label,
+                                        color = if (selected) Color.White else TextSecondary,
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                        )
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
 
-                OutlinedTextField(
-                    value = username,
-                    onValueChange = {
-                        username = it
-                        errorMsg = null
-                    },
-                    singleLine = true,
-                    label = { Text(strings.username) },
-                    leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RoyalBlue) },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = RoyalBlue,
-                        unfocusedBorderColor = BorderSlate
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("login_username_input")
-                )
-
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = {
-                        password = it
-                        errorMsg = null
-                    },
-                    singleLine = true,
-                    label = { Text(strings.password) },
-                    leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RoyalBlue) },
-                    trailingIcon = {
-                        IconButton(onClick = { showPassword = !showPassword }) {
-                            Icon(
-                                imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                                contentDescription = "Toggle password visibility",
-                                tint = TextSecondary
+                if (!usePatternLogin) {
+                    if (isDefaultCredentials) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SkyBlueSoft,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = strings.defaultCredsHint,
+                                color = NavyPrimary,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(10.dp)
                             )
                         }
-                    },
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = RoyalBlue,
-                        unfocusedBorderColor = BorderSlate
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("login_password_input")
-                )
+                    }
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable { rememberMe = !rememberMe }
-                        .padding(vertical = 2.dp)
-                        .testTag("login_remember_row"),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Checkbox(
-                        checked = rememberMe,
-                        onCheckedChange = { rememberMe = it },
-                        colors = CheckboxDefaults.colors(
-                            checkedColor = RoyalBlue,
-                            uncheckedColor = TextMuted
+                    OutlinedTextField(
+                        value = username,
+                        onValueChange = {
+                            username = it
+                            errorMsg = null
+                        },
+                        singleLine = true,
+                        label = { Text(strings.username) },
+                        leadingIcon = { Icon(Icons.Filled.Person, contentDescription = null, tint = RoyalBlue) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = RoyalBlue,
+                            unfocusedBorderColor = BorderSlate
                         ),
-                        modifier = Modifier.testTag("login_remember_checkbox")
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_username_input")
                     )
-                    Text(
-                        text = strings.rememberCredentials,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            color = TextDarkNavy,
-                            fontWeight = FontWeight.Medium
+
+                    OutlinedTextField(
+                        value = password,
+                        onValueChange = {
+                            password = it
+                            errorMsg = null
+                        },
+                        singleLine = true,
+                        label = { Text(strings.password) },
+                        leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RoyalBlue) },
+                        trailingIcon = {
+                            IconButton(onClick = { showPassword = !showPassword }) {
+                                Icon(
+                                    imageVector = if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                    contentDescription = "Toggle password visibility",
+                                    tint = TextSecondary
+                                )
+                            }
+                        },
+                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = RoyalBlue,
+                            unfocusedBorderColor = BorderSlate
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("login_password_input")
+                    )
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { rememberMe = !rememberMe }
+                            .padding(vertical = 2.dp)
+                            .testTag("login_remember_row"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = rememberMe,
+                            onCheckedChange = { rememberMe = it },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = RoyalBlue,
+                                uncheckedColor = TextMuted
+                            ),
+                            modifier = Modifier.testTag("login_remember_checkbox")
                         )
-                    )
-                }
+                        Text(
+                            text = strings.rememberCredentials,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                color = TextDarkNavy,
+                                fontWeight = FontWeight.Medium
+                            )
+                        )
+                    }
 
-                errorMsg?.let { DangerAlertBanner(text = it) }
+                    errorMsg?.let { DangerAlertBanner(text = it) }
 
-                Button(
-                    onClick = {
-                        scope.launch {
-                            val ok = onLogin(username, password, rememberMe)
-                            if (!ok) errorMsg = strings.invalidCredentials
+                    Button(
+                        onClick = {
+                            scope.launch {
+                                val ok = onLogin(username, password, rememberMe)
+                                if (!ok) errorMsg = strings.invalidCredentials
+                            }
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp)
+                            .testTag("login_submit_button")
+                    ) {
+                        Text(
+                            text = strings.loginButton,
+                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White
+                        )
+                    }
+                } else {
+                    if (hasPatternLock) {
+                        Text(
+                            text = strings.drawPatternToLogin,
+                            style = MaterialTheme.typography.bodySmall.copy(color = TextSecondary),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PatternLockPad(
+                                isError = patternError,
+                                isSuccess = patternSuccess,
+                                resetKey = patternResetKey,
+                                onPatternStart = {
+                                    patternError = false
+                                    errorMsg = null
+                                },
+                                onPatternComplete = { drawn ->
+                                    scope.launch {
+                                        val ok = onLoginWithPattern(drawn)
+                                        if (ok) {
+                                            patternSuccess = true
+                                        } else {
+                                            patternError = true
+                                            errorMsg = strings.wrongPattern
+                                            delay(550)
+                                            patternResetKey++
+                                        }
+                                    }
+                                }
+                            )
                         }
-                    },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = NavyPrimary),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp)
-                        .testTag("login_submit_button")
-                ) {
-                    Text(
-                        text = strings.loginButton,
-                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = Color.White
-                    )
+                        errorMsg?.let { DangerAlertBanner(text = it) }
+                    } else {
+                        // First-time Pattern Lock setup secured by existing account password
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SkyBlueSoft,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = strings.patternNotSetHint,
+                                color = NavyPrimary,
+                                style = MaterialTheme.typography.labelSmall,
+                                modifier = Modifier.padding(10.dp)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = setupPassword,
+                            onValueChange = {
+                                setupPassword = it
+                                errorMsg = null
+                            },
+                            singleLine = true,
+                            label = { Text(strings.currentPassword) },
+                            leadingIcon = { Icon(Icons.Filled.Lock, contentDescription = null, tint = RoyalBlue) },
+                            visualTransformation = PasswordVisualTransformation(),
+                            shape = RoundedCornerShape(14.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("login_pattern_setup_password")
+                        )
+                        Text(
+                            text = if (firstDrawnPattern == null) strings.drawNewPattern else strings.confirmNewPattern,
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                color = NavyPrimary,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            PatternLockPad(
+                                isError = patternError,
+                                isSuccess = patternSuccess,
+                                resetKey = patternResetKey,
+                                onPatternStart = {
+                                    patternError = false
+                                    errorMsg = null
+                                },
+                                onPatternComplete = { drawn ->
+                                    val dotCount = drawn.split("-").size
+                                    if (dotCount < 4) {
+                                        patternError = true
+                                        errorMsg = strings.patternMinDots
+                                        scope.launch {
+                                            delay(500)
+                                            patternResetKey++
+                                        }
+                                        return@PatternLockPad
+                                    }
+                                    if (firstDrawnPattern == null) {
+                                        firstDrawnPattern = drawn
+                                        patternSuccess = true
+                                        scope.launch {
+                                            delay(350)
+                                            patternSuccess = false
+                                            patternResetKey++
+                                        }
+                                    } else if (firstDrawnPattern == drawn) {
+                                        if (setupPassword.isEmpty()) {
+                                            patternError = true
+                                            errorMsg = strings.wrongPassword
+                                            firstDrawnPattern = null
+                                            scope.launch {
+                                                delay(500)
+                                                patternResetKey++
+                                            }
+                                            return@PatternLockPad
+                                        }
+                                        scope.launch {
+                                            val saved = onSetupPatternWithPassword(setupPassword, drawn)
+                                            if (saved) {
+                                                patternSuccess = true
+                                                onLoginWithPattern(drawn)
+                                            } else {
+                                                patternError = true
+                                                errorMsg = strings.wrongPassword
+                                                firstDrawnPattern = null
+                                                delay(500)
+                                                patternResetKey++
+                                            }
+                                        }
+                                    } else {
+                                        patternError = true
+                                        errorMsg = strings.patternMismatch
+                                        firstDrawnPattern = null
+                                        scope.launch {
+                                            delay(500)
+                                            patternResetKey++
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        if (firstDrawnPattern != null) {
+                            TextButton(
+                                onClick = {
+                                    firstDrawnPattern = null
+                                    patternError = false
+                                    patternSuccess = false
+                                    patternResetKey++
+                                },
+                                modifier = Modifier.align(Alignment.CenterHorizontally)
+                            ) {
+                                Text(strings.retryPattern, color = RoyalBlue)
+                            }
+                        }
+                        errorMsg?.let { DangerAlertBanner(text = it) }
+                    }
                 }
 
                 Text(
@@ -351,20 +571,33 @@ fun LoginScreen(
     }
 }
 
+private enum class LockAuthMode {
+    PIN,
+    PASSWORD,
+    PATTERN
+}
+
 @Composable
 fun LockScreen(
+    hasPatternLock: Boolean = false,
     onUnlockWithPin: suspend (String) -> Boolean,
     onUnlockWithPassword: suspend (String) -> Boolean,
+    onUnlockWithPattern: suspend (String) -> Boolean = { false },
     onLogout: () -> Unit
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
 
-    var usePasswordMode by remember { mutableStateOf(false) }
+    var authMode by remember(hasPatternLock) {
+        mutableStateOf(if (hasPatternLock) LockAuthMode.PATTERN else LockAuthMode.PIN)
+    }
     var pinInput by remember { mutableStateOf("") }
     var passwordInput by remember { mutableStateOf("") }
     var showPassword by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var patternError by remember { mutableStateOf(false) }
+    var patternSuccess by remember { mutableStateOf(false) }
+    var patternResetKey by remember { mutableStateOf(0) }
 
     Column(
         modifier = Modifier
@@ -407,7 +640,11 @@ fun LockScreen(
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = if (usePasswordMode) strings.enterPasswordToUnlock else strings.enterPinToUnlock,
+                text = when (authMode) {
+                    LockAuthMode.PIN -> strings.enterPinToUnlock
+                    LockAuthMode.PASSWORD -> strings.enterPasswordToUnlock
+                    LockAuthMode.PATTERN -> strings.drawPatternToUnlock
+                },
                 color = Color.White.copy(alpha = 0.8f),
                 style = MaterialTheme.typography.bodyMedium,
                 textAlign = TextAlign.Center
@@ -427,7 +664,7 @@ fun LockScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (!usePasswordMode) {
+                if (authMode == LockAuthMode.PIN) {
                     // 4-dot PIN display
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -512,6 +749,30 @@ fun LockScreen(
                             }
                         }
                     }
+                } else if (authMode == LockAuthMode.PATTERN) {
+                    PatternLockPad(
+                        isError = patternError,
+                        isSuccess = patternSuccess,
+                        resetKey = patternResetKey,
+                        onPatternStart = {
+                            patternError = false
+                            errorMsg = null
+                        },
+                        onPatternComplete = { drawn ->
+                            scope.launch {
+                                val ok = onUnlockWithPattern(drawn)
+                                if (ok) {
+                                    patternSuccess = true
+                                } else {
+                                    patternError = true
+                                    errorMsg = strings.wrongPattern
+                                    delay(550)
+                                    patternResetKey++
+                                }
+                            }
+                        }
+                    )
+                    errorMsg?.let { DangerAlertBanner(text = it) }
                 } else {
                     OutlinedTextField(
                         value = passwordInput,
@@ -551,30 +812,48 @@ fun LockScreen(
                     }
                 }
 
+                // Mode switcher row (PIN / Password / Pattern)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.Center
                 ) {
-                    TextButton(onClick = {
-                        usePasswordMode = !usePasswordMode
-                        errorMsg = null
-                    }) {
-                        Text(
-                            text = if (usePasswordMode) strings.usePinInstead else strings.usePasswordInstead,
-                            color = RoyalBlue,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    if (hasPatternLock && authMode != LockAuthMode.PATTERN) {
+                        TextButton(onClick = {
+                            authMode = LockAuthMode.PATTERN
+                            errorMsg = null
+                            patternError = false
+                            patternResetKey++
+                        }) {
+                            Text(strings.usePatternInstead, color = RoyalBlue, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    TextButton(onClick = onLogout) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(strings.logout, color = TextSecondary)
+                    if (authMode != LockAuthMode.PIN) {
+                        TextButton(onClick = {
+                            authMode = LockAuthMode.PIN
+                            errorMsg = null
+                            pinInput = ""
+                        }) {
+                            Text(strings.usePinInstead, color = RoyalBlue, fontWeight = FontWeight.SemiBold)
+                        }
                     }
+                    if (authMode != LockAuthMode.PASSWORD) {
+                        TextButton(onClick = {
+                            authMode = LockAuthMode.PASSWORD
+                            errorMsg = null
+                        }) {
+                            Text(strings.usePasswordInstead, color = RoyalBlue, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                TextButton(onClick = onLogout) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.Logout,
+                        contentDescription = null,
+                        tint = TextSecondary,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(strings.logout, color = TextSecondary)
                 }
             }
         }

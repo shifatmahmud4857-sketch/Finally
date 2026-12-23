@@ -171,6 +171,18 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
         return ok
     }
 
+    suspend fun unlockWithPattern(pattern: String): Boolean {
+        val ok = preferences.verifyPattern(pattern)
+        if (ok) preferences.setLocked(false)
+        return ok
+    }
+
+    suspend fun loginWithPattern(pattern: String): Boolean {
+        val ok = preferences.verifyPattern(pattern)
+        if (ok) preferences.setLoggedIn(true)
+        return ok
+    }
+
     fun lockNow() {
         viewModelScope.launch {
             if (prefs.value.isLoggedIn) {
@@ -217,6 +229,22 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
     suspend fun changePin(currentPin: String, newPin: String): Boolean {
         if (!preferences.verifyPin(currentPin)) return false
         preferences.updatePin(newPin)
+        return true
+    }
+
+    suspend fun updatePatternWithPassword(currentPassword: String, newPattern: String): Boolean {
+        if (!preferences.verifyPassword(currentPassword)) return false
+        preferences.updatePattern(newPattern)
+        return true
+    }
+
+    fun setPatternEnabled(enabled: Boolean) {
+        viewModelScope.launch { preferences.setPatternEnabled(enabled) }
+    }
+
+    suspend fun clearPatternWithPassword(currentPassword: String): Boolean {
+        if (!preferences.verifyPassword(currentPassword)) return false
+        preferences.clearPattern()
         return true
     }
 
@@ -275,7 +303,8 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
         address: String,
         billAmount: Int,
         collectionDateIso: String,
-        allowSameMonthOverride: Boolean = false
+        allowSameMonthOverride: Boolean = false,
+        isPaymentGiven: Boolean = false
     ): SaveBillResult {
         return repository.collectBill(
             idSuffix,
@@ -283,7 +312,8 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
             address,
             billAmount,
             collectionDateIso,
-            allowSameMonthOverride
+            allowSameMonthOverride,
+            isPaymentGiven
         )
     }
 

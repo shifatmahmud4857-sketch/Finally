@@ -33,8 +33,13 @@ data class AppPrefsState(
     val reminderMinute: Int = 0,
     val rememberCredentials: Boolean = false,
     val savedUsername: String = "",
-    val savedPassword: String = ""
-)
+    val savedPassword: String = "",
+    val patternHash: String = "",
+    val patternEnabled: Boolean = false
+) {
+    val hasPatternLock: Boolean
+        get() = patternEnabled && patternHash.isNotEmpty()
+}
 
 class AppPreferences(private val context: Context) {
 
@@ -54,6 +59,8 @@ class AppPreferences(private val context: Context) {
         val REMEMBER_CREDENTIALS = booleanPreferencesKey("remember_credentials")
         val SAVED_USERNAME = stringPreferencesKey("saved_username")
         val SAVED_PASSWORD_ENC = stringPreferencesKey("saved_password_enc")
+        val PATTERN_HASH = stringPreferencesKey("pattern_hash")
+        val PATTERN_ENABLED = booleanPreferencesKey("pattern_enabled")
     }
 
     val state: Flow<AppPrefsState> = context.dataStore.data.map { prefs ->
@@ -72,7 +79,9 @@ class AppPreferences(private val context: Context) {
             reminderMinute = prefs[Keys.REMINDER_MINUTE] ?: 0,
             rememberCredentials = prefs[Keys.REMEMBER_CREDENTIALS] ?: false,
             savedUsername = prefs[Keys.SAVED_USERNAME] ?: "",
-            savedPassword = prefs[Keys.SAVED_PASSWORD_ENC]?.let { CredentialCipher.decrypt(it) } ?: ""
+            savedPassword = prefs[Keys.SAVED_PASSWORD_ENC]?.let { CredentialCipher.decrypt(it) } ?: "",
+            patternHash = prefs[Keys.PATTERN_HASH] ?: "",
+            patternEnabled = prefs[Keys.PATTERN_ENABLED] ?: false
         )
     }
 
@@ -136,6 +145,27 @@ class AppPreferences(private val context: Context) {
         }
     }
 
+    suspend fun updatePattern(newPattern: String) {
+        context.dataStore.edit {
+            it[Keys.PATTERN_HASH] = hashSecret(newPattern)
+            it[Keys.PATTERN_ENABLED] = true
+            it[Keys.IS_DEFAULT_CREDENTIALS] = false
+        }
+    }
+
+    suspend fun setPatternEnabled(enabled: Boolean) {
+        context.dataStore.edit {
+            it[Keys.PATTERN_ENABLED] = enabled
+        }
+    }
+
+    suspend fun clearPattern() {
+        context.dataStore.edit {
+            it.remove(Keys.PATTERN_HASH)
+            it[Keys.PATTERN_ENABLED] = false
+        }
+    }
+
     suspend fun setAutoLockSeconds(seconds: Int) {
         context.dataStore.edit { it[Keys.AUTO_LOCK_SECONDS] = seconds }
     }
@@ -162,6 +192,13 @@ class AppPreferences(private val context: Context) {
         return current().pinHash == hashSecret(pin)
     }
 
+    suspend fun verifyPattern(pattern: String): Boolean {
+        val current = current()
+        return current.patternEnabled &&
+            current.patternHash.isNotEmpty() &&
+            current.patternHash == hashSecret(pattern)
+    }
+
     suspend fun exportToJson(): JSONObject {
         val s = current()
         return JSONObject().apply {
@@ -174,6 +211,8 @@ class AppPreferences(private val context: Context) {
             put("notificationsEnabled", s.notificationsEnabled)
             put("reminderHour", s.reminderHour)
             put("reminderMinute", s.reminderMinute)
+            put("patternHash", s.patternHash)
+            put("patternEnabled", s.patternEnabled)
         }
     }
 
@@ -188,6 +227,8 @@ class AppPreferences(private val context: Context) {
             if (obj.has("notificationsEnabled")) it[Keys.NOTIFICATIONS_ENABLED] = obj.getBoolean("notificationsEnabled")
             if (obj.has("reminderHour")) it[Keys.REMINDER_HOUR] = obj.getInt("reminderHour")
             if (obj.has("reminderMinute")) it[Keys.REMINDER_MINUTE] = obj.getInt("reminderMinute")
+            if (obj.has("patternHash")) it[Keys.PATTERN_HASH] = obj.getString("patternHash")
+            if (obj.has("patternEnabled")) it[Keys.PATTERN_ENABLED] = obj.getBoolean("patternEnabled")
         }
     }
 

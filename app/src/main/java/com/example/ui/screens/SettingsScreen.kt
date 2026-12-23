@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Backup
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -77,6 +78,7 @@ import com.example.data.AppPrefsState
 import com.example.data.BackupManager
 import com.example.ui.components.DangerAlertBanner
 import com.example.ui.components.DeveloperFooter
+import com.example.ui.components.PatternLockPad
 import com.example.ui.theme.BackgroundIce
 import com.example.ui.theme.BorderSlate
 import com.example.ui.theme.DangerRed
@@ -90,6 +92,7 @@ import com.example.ui.theme.TextMuted
 import com.example.ui.theme.WarningOrangeBg
 import com.example.util.DateUtils
 import com.example.util.LocalStrings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
@@ -98,6 +101,9 @@ fun SettingsScreen(
     onSetLanguage: (String) -> Unit,
     onChangePassword: suspend (String, String?, String) -> Boolean,
     onChangePin: suspend (String, String) -> Boolean,
+    onUpdatePattern: suspend (String, String) -> Boolean,
+    onSetPatternEnabled: (Boolean) -> Unit,
+    onClearPattern: suspend (String) -> Boolean,
     onSetAutoLockSeconds: (Int) -> Unit,
     onUpdateNotificationSettings: (Boolean, Int, Int) -> Unit,
     onSendTestNotification: () -> Unit,
@@ -118,6 +124,7 @@ fun SettingsScreen(
 
     var showChangePasswordDialog by remember { mutableStateOf(false) }
     var showChangePinDialog by remember { mutableStateOf(false) }
+    var showPatternDialog by remember { mutableStateOf(false) }
     var showAutoLockDialog by remember { mutableStateOf(false) }
     var showAppInfoDialog by remember { mutableStateOf(false) }
 
@@ -203,6 +210,38 @@ fun SettingsScreen(
                     subtitle = "••••",
                     onClick = { showChangePinDialog = true }
                 )
+                HorizontalDivider(color = BorderSlate)
+                SettingsRow(
+                    icon = Icons.Filled.Apps,
+                    title = strings.patternLock,
+                    subtitle = when {
+                        prefs.hasPatternLock -> if (isBn) "সক্রিয় আছে" else "Enabled"
+                        prefs.patternHash.isNotEmpty() -> if (isBn) "বন্ধ আছে" else "Disabled"
+                        else -> if (isBn) "সেট করা হয়নি" else "Not set"
+                    },
+                    onClick = { showPatternDialog = true }
+                )
+                if (prefs.patternHash.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp, end = 2.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = strings.enablePatternLock,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = TextDarkNavy
+                        )
+                        Switch(
+                            checked = prefs.patternEnabled,
+                            onCheckedChange = onSetPatternEnabled,
+                            colors = SwitchDefaults.colors(checkedTrackColor = SuccessGreen),
+                            modifier = Modifier.testTag("settings_pattern_switch")
+                        )
+                    }
+                }
                 HorizontalDivider(color = BorderSlate)
                 SettingsRow(
                     icon = Icons.Filled.Timer,
@@ -456,6 +495,144 @@ fun SettingsScreen(
                 ) { Text(strings.save, color = Color.White) }
             },
             dismissButton = { TextButton(onClick = { showChangePinDialog = false }) { Text(strings.cancel) } }
+        )
+    }
+
+    // Set / Change / Remove Pattern Lock Dialog
+    if (showPatternDialog) {
+        var curPassword by remember { mutableStateOf("") }
+        var firstPattern by remember { mutableStateOf<String?>(null) }
+        var patternErr by remember { mutableStateOf(false) }
+        var patternOk by remember { mutableStateOf(false) }
+        var resetKey by remember { mutableStateOf(0) }
+        var err by remember { mutableStateOf<String?>(null) }
+
+        AlertDialog(
+            onDismissRequest = { showPatternDialog = false },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = if (prefs.patternHash.isEmpty()) strings.setPatternLock else strings.changePatternLock,
+                    fontWeight = FontWeight.Bold,
+                    color = NavyPrimary
+                )
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    OutlinedTextField(
+                        value = curPassword,
+                        onValueChange = { curPassword = it; err = null },
+                        label = { Text(strings.currentPassword) },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        text = if (firstPattern == null) strings.drawNewPattern else strings.confirmNewPattern,
+                        style = MaterialTheme.typography.labelMedium.copy(
+                            color = NavyPrimary,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    )
+                    PatternLockPad(
+                        isError = patternErr,
+                        isSuccess = patternOk,
+                        resetKey = resetKey,
+                        onPatternStart = {
+                            patternErr = false
+                            err = null
+                        },
+                        onPatternComplete = { drawn ->
+                            if (drawn.split("-").size < 4) {
+                                patternErr = true
+                                err = strings.patternMinDots
+                                scope.launch {
+                                    delay(500)
+                                    resetKey++
+                                }
+                                return@PatternLockPad
+                            }
+                            if (firstPattern == null) {
+                                firstPattern = drawn
+                                patternOk = true
+                                scope.launch {
+                                    delay(350)
+                                    patternOk = false
+                                    resetKey++
+                                }
+                            } else if (firstPattern == drawn) {
+                                if (curPassword.isEmpty()) {
+                                    patternErr = true
+                                    err = strings.wrongPassword
+                                    firstPattern = null
+                                    scope.launch {
+                                        delay(500)
+                                        resetKey++
+                                    }
+                                    return@PatternLockPad
+                                }
+                                scope.launch {
+                                    val saved = onUpdatePattern(curPassword, drawn)
+                                    if (saved) {
+                                        onShowMessage(strings.patternSavedSuccess)
+                                        showPatternDialog = false
+                                    } else {
+                                        patternErr = true
+                                        err = strings.wrongPassword
+                                        firstPattern = null
+                                        delay(500)
+                                        resetKey++
+                                    }
+                                }
+                            } else {
+                                patternErr = true
+                                err = strings.patternMismatch
+                                firstPattern = null
+                                scope.launch {
+                                    delay(500)
+                                    resetKey++
+                                }
+                            }
+                        }
+                    )
+                    err?.let { DangerAlertBanner(it) }
+                    if (prefs.patternHash.isNotEmpty()) {
+                        TextButton(onClick = {
+                            if (curPassword.isEmpty()) {
+                                err = strings.wrongPassword
+                                return@TextButton
+                            }
+                            scope.launch {
+                                val ok = onClearPattern(curPassword)
+                                if (ok) {
+                                    onShowMessage(strings.patternClearedSuccess)
+                                    showPatternDialog = false
+                                } else {
+                                    err = strings.wrongPassword
+                                }
+                            }
+                        }) {
+                            Text(strings.clearPatternLock, color = DangerRed, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                if (firstPattern != null) {
+                    TextButton(onClick = {
+                        firstPattern = null
+                        patternErr = false
+                        patternOk = false
+                        resetKey++
+                    }) { Text(strings.retryPattern, color = RoyalBlue) }
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showPatternDialog = false }) { Text(strings.cancel) }
+            }
         )
     }
 

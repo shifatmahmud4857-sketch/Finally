@@ -1,10 +1,12 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -35,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,6 +80,12 @@ private enum class HandoverPeriod {
     MONTHLY
 }
 
+private enum class HandoverStatusFilter {
+    ALL,
+    PENDING,
+    HANDED_OVER
+}
+
 @Composable
 fun OfficeHandoverScreen(
     allBills: List<BillEntity>,
@@ -88,6 +97,7 @@ fun OfficeHandoverScreen(
     val isBn = strings.isBengali
 
     var selectedPeriod by remember { mutableStateOf(HandoverPeriod.DAILY) }
+    var selectedStatusFilter by remember { mutableStateOf(HandoverStatusFilter.ALL) }
     var selectedDate by remember { mutableStateOf(DateUtils.todayIso()) }
     var showAuditDialog by remember { mutableStateOf(false) }
 
@@ -115,6 +125,14 @@ fun OfficeHandoverScreen(
     val pendingBills = periodBills.filter { !it.isHandedOver }
     val handedOverAmount = handedOverBills.sumOf { it.billAmount }
     val pendingAmount = pendingBills.sumOf { it.billAmount }
+
+    val displayedBills = remember(periodBills, selectedStatusFilter) {
+        when (selectedStatusFilter) {
+            HandoverStatusFilter.ALL -> periodBills
+            HandoverStatusFilter.PENDING -> periodBills.filter { !it.isHandedOver }
+            HandoverStatusFilter.HANDED_OVER -> periodBills.filter { it.isHandedOver }
+        }
+    }
 
     val reportTitle = when (selectedPeriod) {
         HandoverPeriod.DAILY -> strings.dailyClosingReport
@@ -190,6 +208,69 @@ fun OfficeHandoverScreen(
             }
         }
 
+        // Compact Status Filter Row (All / Pending / Handed Over) right under period tabs
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("handover_status_filter_row"),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                val filters = listOf(
+                    Triple(
+                        HandoverStatusFilter.ALL,
+                        "${strings.filterAllBills} (${DateUtils.formatNumber(totalCount, isBn)})",
+                        Pair(RoyalBlue, "handover_filter_all")
+                    ),
+                    Triple(
+                        HandoverStatusFilter.PENDING,
+                        "${strings.filterPendingBills} (${DateUtils.formatNumber(pendingBills.size, isBn)})",
+                        Pair(WarningOrange, "handover_filter_pending")
+                    ),
+                    Triple(
+                        HandoverStatusFilter.HANDED_OVER,
+                        "${strings.filterHandedOverBills} (${DateUtils.formatNumber(handedOverBills.size, isBn)})",
+                        Pair(SuccessGreen, "handover_filter_handed_over")
+                    )
+                )
+                filters.forEach { (filter, label, meta) ->
+                    val (activeColor, tag) = meta
+                    val isSelected = selectedStatusFilter == filter
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (isSelected) activeColor else SurfaceWhite,
+                        modifier = Modifier
+                            .weight(1f)
+                            .minimumInteractiveComponentSize()
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(
+                                width = 1.dp,
+                                color = if (isSelected) activeColor else BorderSlate,
+                                shape = RoundedCornerShape(10.dp)
+                            )
+                            .clickable { selectedStatusFilter = filter }
+                            .testTag(tag)
+                    ) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.padding(horizontal = 6.dp)
+                        ) {
+                            Text(
+                                text = label,
+                                color = if (isSelected) Color.White else TextSecondary,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
         // Date / Week / Month Selector
         item {
             when (selectedPeriod) {
@@ -250,12 +331,12 @@ fun OfficeHandoverScreen(
             }
         }
 
-        // Daily Closing Report Card (All 6 required metrics!)
+        // Compact Closing Report Card (All 6 required metrics)
         item {
             Card(
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
-                elevation = CardDefaults.cardElevation(defaultElevation = 3.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column {
@@ -265,32 +346,39 @@ fun OfficeHandoverScreen(
                             .background(
                                 Brush.linearGradient(colors = listOf(NavyDeep, NavyPrimary, RoyalBlue))
                             )
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
+                            .padding(horizontal = 12.dp, vertical = 7.dp)
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = reportTitle,
                                 color = Color.White,
-                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = reportRangeLabel,
                                 color = Color.White.copy(alpha = 0.85f),
-                                style = MaterialTheme.typography.labelSmall
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
                     Column(
-                        modifier = Modifier.padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        modifier = Modifier.padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ClosingStatMini(
                                 label = strings.totalCollected,
@@ -307,7 +395,7 @@ fun OfficeHandoverScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ClosingStatMini(
                                 label = strings.totalHandedOver,
@@ -324,7 +412,7 @@ fun OfficeHandoverScreen(
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             ClosingStatMini(
                                 label = strings.totalHandoverPending,
@@ -342,18 +430,20 @@ fun OfficeHandoverScreen(
 
                         OutlinedButton(
                             onClick = { showAuditDialog = true },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(48.dp)
+                                .minimumInteractiveComponentSize()
+                                .height(38.dp)
                                 .testTag("handover_history_button")
                         ) {
-                            Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = RoyalBlue)
+                            Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(16.dp), tint = RoyalBlue)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "${strings.handoverHistory} (${DateUtils.formatNumber(periodAudits.size, isBn)})",
-                                color = NavyPrimary,
-                                fontWeight = FontWeight.SemiBold
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = NavyPrimary
                             )
                         }
                     }
@@ -362,15 +452,15 @@ fun OfficeHandoverScreen(
         }
 
         // Bills List with Persistent Tick Mark Checkboxes
-        if (periodBills.isEmpty()) {
+        if (displayedBills.isEmpty()) {
             item {
                 EmptyStateView(
                     icon = Icons.Filled.AssignmentTurnedIn,
-                    message = emptyMessage
+                    message = if (periodBills.isEmpty()) emptyMessage else strings.noFilteredBills
                 )
             }
         } else {
-            items(periodBills, key = { it.id }) { bill ->
+            items(displayedBills, key = { it.id }) { bill ->
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
@@ -556,24 +646,26 @@ private fun ClosingStatMini(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(10.dp),
         color = Color(0xFFF8FAFC),
         modifier = modifier
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 color = TextSecondary,
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Text(
                 text = value,
-                style = MaterialTheme.typography.titleSmall.copy(
+                style = MaterialTheme.typography.bodyMedium.copy(
                     fontWeight = FontWeight.Bold,
                     color = color
                 ),
-                maxLines = 1
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }

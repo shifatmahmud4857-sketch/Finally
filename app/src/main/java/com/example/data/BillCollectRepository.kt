@@ -143,7 +143,8 @@ class BillCollectRepository(
         address: String,
         billAmount: Int,
         collectionDateIso: String,
-        allowSameMonthOverride: Boolean = false
+        allowSameMonthOverride: Boolean = false,
+        isPaymentGiven: Boolean = false
     ): SaveBillResult {
         val id = normalizeCustomerId(customerIdSuffix)
         val suffix = id.removePrefix(AppConstants.CUSTOMER_ID_PREFIX)
@@ -201,8 +202,8 @@ class BillCollectRepository(
             collectionMonth = collectionMonth,
             collectionYear = collectionYear,
             collectionTime = DateUtils.currentTimeDisplay(),
-            isHandedOver = false,
-            handoverUpdatedAt = null,
+            isHandedOver = isPaymentGiven,
+            handoverUpdatedAt = if (isPaymentGiven) now else null,
             isDeleted = false,
             createdAt = now,
             updatedAt = now

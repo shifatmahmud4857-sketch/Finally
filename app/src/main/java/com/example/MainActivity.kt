@@ -97,14 +97,21 @@ class MainActivity : ComponentActivity() {
                                     initialUsername = prefs.savedUsername,
                                     initialPassword = prefs.savedPassword,
                                     initialRemember = prefs.rememberCredentials,
+                                    hasPatternLock = prefs.hasPatternLock,
                                     onToggleLanguage = { viewModel.toggleLanguage() },
-                                    onLogin = { u, p, remember -> viewModel.login(u, p, remember) }
+                                    onLogin = { u, p, remember -> viewModel.login(u, p, remember) },
+                                    onLoginWithPattern = { pattern -> viewModel.loginWithPattern(pattern) },
+                                    onSetupPatternWithPassword = { pwd, pattern ->
+                                        viewModel.updatePatternWithPassword(pwd, pattern)
+                                    }
                                 )
                             }
                             prefs.isLocked -> {
                                 LockScreen(
+                                    hasPatternLock = prefs.hasPatternLock,
                                     onUnlockWithPin = { pin -> viewModel.unlockWithPin(pin) },
                                     onUnlockWithPassword = { pwd -> viewModel.unlockWithPassword(pwd) },
+                                    onUnlockWithPattern = { pattern -> viewModel.unlockWithPattern(pattern) },
                                     onLogout = { viewModel.logout() }
                                 )
                             }
@@ -237,8 +244,8 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                     NewBillScreen(
                         customers = customers,
                         onLookupCustomer = { id -> viewModel.lookupCustomer(id) },
-                        onCollectBill = { id, name, addr, amt, date, override ->
-                            viewModel.collectBill(id, name, addr, amt, date, override)
+                        onCollectBill = { id, name, addr, amt, date, override, isPaymentGiven ->
+                            viewModel.collectBill(id, name, addr, amt, date, override, isPaymentGiven)
                         },
                         onShowMessage = { viewModel.showMessage(it) }
                     )
@@ -327,6 +334,9 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                             viewModel.changePassword(cur, user, newPwd)
                         },
                         onChangePin = { cur, newPin -> viewModel.changePin(cur, newPin) },
+                        onUpdatePattern = { curPwd, pattern -> viewModel.updatePatternWithPassword(curPwd, pattern) },
+                        onSetPatternEnabled = { viewModel.setPatternEnabled(it) },
+                        onClearPattern = { curPwd -> viewModel.clearPatternWithPassword(curPwd) },
                         onSetAutoLockSeconds = { viewModel.setAutoLockSeconds(it) },
                         onUpdateNotificationSettings = { enabled, h, m ->
                             viewModel.updateNotificationSettings(enabled, h, m)
