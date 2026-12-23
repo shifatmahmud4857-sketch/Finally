@@ -103,6 +103,7 @@ fun SettingsScreen(
     onChangePin: suspend (String, String) -> Boolean,
     onUpdatePattern: suspend (String, String) -> Boolean,
     onSetPatternEnabled: (Boolean) -> Unit,
+    onSetShowPatternPath: (Boolean) -> Unit,
     onClearPattern: suspend (String) -> Boolean,
     onSetAutoLockSeconds: (Int) -> Unit,
     onUpdateNotificationSettings: (Boolean, Int, Int) -> Unit,
@@ -239,6 +240,32 @@ fun SettingsScreen(
                             onCheckedChange = onSetPatternEnabled,
                             colors = SwitchDefaults.colors(checkedTrackColor = SuccessGreen),
                             modifier = Modifier.testTag("settings_pattern_switch")
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 34.dp, end = 2.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                            Text(
+                                text = strings.showPatternLine,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = TextDarkNavy
+                            )
+                            Text(
+                                text = strings.showPatternLineSubtitle,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = TextMuted
+                            )
+                        }
+                        Switch(
+                            checked = prefs.showPatternPath,
+                            onCheckedChange = onSetShowPatternPath,
+                            colors = SwitchDefaults.colors(checkedTrackColor = RoyalBlue),
+                            modifier = Modifier.testTag("settings_show_pattern_path_switch")
                         )
                     }
                 }

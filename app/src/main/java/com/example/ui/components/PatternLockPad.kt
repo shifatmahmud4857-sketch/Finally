@@ -47,6 +47,7 @@ import kotlin.math.hypot
 fun PatternLockPad(
     isError: Boolean = false,
     isSuccess: Boolean = false,
+    showPattern: Boolean = true,
     resetKey: Int = 0,
     onPatternStart: () -> Unit = {},
     onPatternComplete: (String) -> Unit,
@@ -181,33 +182,35 @@ fun PatternLockPad(
             val outerRingRadius = minOf(size.width, size.height) * 0.095f
             val strokeW = minOf(size.width, size.height) * 0.022f
 
-            // Connecting lines between selected dots
-            for (i in 0 until selectedDots.size - 1) {
-                drawLine(
-                    color = activeColor.copy(alpha = 0.72f),
-                    start = dotCenters[selectedDots[i]],
-                    end = dotCenters[selectedDots[i + 1]],
-                    strokeWidth = strokeW,
-                    cap = StrokeCap.Round
-                )
-            }
+            // Connecting lines between selected dots (hidden in stealth mode)
+            if (showPattern) {
+                for (i in 0 until selectedDots.size - 1) {
+                    drawLine(
+                        color = activeColor.copy(alpha = 0.72f),
+                        start = dotCenters[selectedDots[i]],
+                        end = dotCenters[selectedDots[i + 1]],
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round
+                    )
+                }
 
-            // Active trailing line while dragging
-            val currentPos = dragPosition
-            val lastDot = selectedDots.lastOrNull()
-            if (currentPos != null && lastDot != null) {
-                drawLine(
-                    color = activeColor.copy(alpha = 0.4f),
-                    start = dotCenters[lastDot],
-                    end = currentPos,
-                    strokeWidth = strokeW,
-                    cap = StrokeCap.Round
-                )
+                // Active trailing line while dragging
+                val currentPos = dragPosition
+                val lastDot = selectedDots.lastOrNull()
+                if (currentPos != null && lastDot != null) {
+                    drawLine(
+                        color = activeColor.copy(alpha = 0.4f),
+                        start = dotCenters[lastDot],
+                        end = currentPos,
+                        strokeWidth = strokeW,
+                        cap = StrokeCap.Round
+                    )
+                }
             }
 
             // 9 grid dots
             dotCenters.forEachIndexed { idx, center ->
-                val isSelected = idx in selectedDots
+                val isSelected = showPattern && (idx in selectedDots)
                 if (isSelected) {
                     drawCircle(
                         color = activeColor.copy(alpha = 0.16f),

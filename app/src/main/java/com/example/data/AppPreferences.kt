@@ -35,7 +35,8 @@ data class AppPrefsState(
     val savedUsername: String = "",
     val savedPassword: String = "",
     val patternHash: String = "",
-    val patternEnabled: Boolean = false
+    val patternEnabled: Boolean = false,
+    val showPatternPath: Boolean = true
 ) {
     val hasPatternLock: Boolean
         get() = patternEnabled && patternHash.isNotEmpty()
@@ -61,6 +62,7 @@ class AppPreferences(private val context: Context) {
         val SAVED_PASSWORD_ENC = stringPreferencesKey("saved_password_enc")
         val PATTERN_HASH = stringPreferencesKey("pattern_hash")
         val PATTERN_ENABLED = booleanPreferencesKey("pattern_enabled")
+        val SHOW_PATTERN_PATH = booleanPreferencesKey("show_pattern_path")
     }
 
     val state: Flow<AppPrefsState> = context.dataStore.data.map { prefs ->
@@ -81,7 +83,8 @@ class AppPreferences(private val context: Context) {
             savedUsername = prefs[Keys.SAVED_USERNAME] ?: "",
             savedPassword = prefs[Keys.SAVED_PASSWORD_ENC]?.let { CredentialCipher.decrypt(it) } ?: "",
             patternHash = prefs[Keys.PATTERN_HASH] ?: "",
-            patternEnabled = prefs[Keys.PATTERN_ENABLED] ?: false
+            patternEnabled = prefs[Keys.PATTERN_ENABLED] ?: false,
+            showPatternPath = prefs[Keys.SHOW_PATTERN_PATH] ?: true
         )
     }
 
@@ -159,6 +162,12 @@ class AppPreferences(private val context: Context) {
         }
     }
 
+    suspend fun setShowPatternPath(visible: Boolean) {
+        context.dataStore.edit {
+            it[Keys.SHOW_PATTERN_PATH] = visible
+        }
+    }
+
     suspend fun clearPattern() {
         context.dataStore.edit {
             it.remove(Keys.PATTERN_HASH)
@@ -213,6 +222,7 @@ class AppPreferences(private val context: Context) {
             put("reminderMinute", s.reminderMinute)
             put("patternHash", s.patternHash)
             put("patternEnabled", s.patternEnabled)
+            put("showPatternPath", s.showPatternPath)
         }
     }
 
@@ -229,6 +239,7 @@ class AppPreferences(private val context: Context) {
             if (obj.has("reminderMinute")) it[Keys.REMINDER_MINUTE] = obj.getInt("reminderMinute")
             if (obj.has("patternHash")) it[Keys.PATTERN_HASH] = obj.getString("patternHash")
             if (obj.has("patternEnabled")) it[Keys.PATTERN_ENABLED] = obj.getBoolean("patternEnabled")
+            if (obj.has("showPatternPath")) it[Keys.SHOW_PATTERN_PATH] = obj.getBoolean("showPatternPath")
         }
     }
 

@@ -303,6 +303,7 @@ class BackupManager(
             put("collectionTime", b.collectionTime)
             put("isHandedOver", b.isHandedOver)
             if (b.handoverUpdatedAt != null) put("handoverUpdatedAt", b.handoverUpdatedAt)
+            put("isPaymentGiven", b.isPaymentGiven)
             put("isDeleted", b.isDeleted)
             put("createdAt", b.createdAt)
             put("updatedAt", b.updatedAt)
@@ -322,6 +323,7 @@ class BackupManager(
             handoverUpdatedAt = if (o.has("handoverUpdatedAt") && !o.isNull("handoverUpdatedAt")) {
                 o.optLong("handoverUpdatedAt")
             } else null,
+            isPaymentGiven = o.optBoolean("isPaymentGiven", false),
             isDeleted = o.optBoolean("isDeleted", false),
             createdAt = o.optLong("createdAt", System.currentTimeMillis()),
             updatedAt = o.optLong("updatedAt", System.currentTimeMillis())

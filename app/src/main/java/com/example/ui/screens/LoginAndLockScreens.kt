@@ -92,6 +92,7 @@ fun LoginScreen(
     initialPassword: String = "",
     initialRemember: Boolean = false,
     hasPatternLock: Boolean = false,
+    showPatternPath: Boolean = true,
     onToggleLanguage: () -> Unit,
     onLogin: suspend (String, String, Boolean) -> Boolean,
     onLoginWithPattern: suspend (String) -> Boolean = { false },
@@ -413,6 +414,7 @@ fun LoginScreen(
                             PatternLockPad(
                                 isError = patternError,
                                 isSuccess = patternSuccess,
+                                showPattern = showPatternPath,
                                 resetKey = patternResetKey,
                                 onPatternStart = {
                                     patternError = false
@@ -580,6 +582,7 @@ private enum class LockAuthMode {
 @Composable
 fun LockScreen(
     hasPatternLock: Boolean = false,
+    showPatternPath: Boolean = true,
     onUnlockWithPin: suspend (String) -> Boolean,
     onUnlockWithPassword: suspend (String) -> Boolean,
     onUnlockWithPattern: suspend (String) -> Boolean = { false },
@@ -753,6 +756,7 @@ fun LockScreen(
                     PatternLockPad(
                         isError = patternError,
                         isSuccess = patternSuccess,
+                        showPattern = showPatternPath,
                         resetKey = patternResetKey,
                         onPatternStart = {
                             patternError = false

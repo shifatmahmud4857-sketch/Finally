@@ -242,6 +242,10 @@ class BillCollectViewModel(application: Application) : AndroidViewModel(applicat
         viewModelScope.launch { preferences.setPatternEnabled(enabled) }
     }
 
+    fun setShowPatternPath(visible: Boolean) {
+        viewModelScope.launch { preferences.setShowPatternPath(visible) }
+    }
+
     suspend fun clearPatternWithPassword(currentPassword: String): Boolean {
         if (!preferences.verifyPassword(currentPassword)) return false
         preferences.clearPattern()

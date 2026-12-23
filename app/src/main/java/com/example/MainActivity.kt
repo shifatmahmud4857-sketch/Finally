@@ -98,6 +98,7 @@ class MainActivity : ComponentActivity() {
                                     initialPassword = prefs.savedPassword,
                                     initialRemember = prefs.rememberCredentials,
                                     hasPatternLock = prefs.hasPatternLock,
+                                    showPatternPath = prefs.showPatternPath,
                                     onToggleLanguage = { viewModel.toggleLanguage() },
                                     onLogin = { u, p, remember -> viewModel.login(u, p, remember) },
                                     onLoginWithPattern = { pattern -> viewModel.loginWithPattern(pattern) },
@@ -109,6 +110,7 @@ class MainActivity : ComponentActivity() {
                             prefs.isLocked -> {
                                 LockScreen(
                                     hasPatternLock = prefs.hasPatternLock,
+                                    showPatternPath = prefs.showPatternPath,
                                     onUnlockWithPin = { pin -> viewModel.unlockWithPin(pin) },
                                     onUnlockWithPassword = { pwd -> viewModel.unlockWithPassword(pwd) },
                                     onUnlockWithPattern = { pattern -> viewModel.unlockWithPattern(pattern) },
@@ -336,6 +338,7 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                         onChangePin = { cur, newPin -> viewModel.changePin(cur, newPin) },
                         onUpdatePattern = { curPwd, pattern -> viewModel.updatePatternWithPassword(curPwd, pattern) },
                         onSetPatternEnabled = { viewModel.setPatternEnabled(it) },
+                        onSetShowPatternPath = { viewModel.setShowPatternPath(it) },
                         onClearPattern = { curPwd -> viewModel.clearPatternWithPassword(curPwd) },
                         onSetAutoLockSeconds = { viewModel.setAutoLockSeconds(it) },
                         onUpdateNotificationSettings = { enabled, h, m ->

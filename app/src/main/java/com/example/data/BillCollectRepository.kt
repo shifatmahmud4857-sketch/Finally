@@ -202,8 +202,9 @@ class BillCollectRepository(
             collectionMonth = collectionMonth,
             collectionYear = collectionYear,
             collectionTime = DateUtils.currentTimeDisplay(),
-            isHandedOver = isPaymentGiven,
-            handoverUpdatedAt = if (isPaymentGiven) now else null,
+            isHandedOver = false,
+            handoverUpdatedAt = null,
+            isPaymentGiven = isPaymentGiven,
             isDeleted = false,
             createdAt = now,
             updatedAt = now

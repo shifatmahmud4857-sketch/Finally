@@ -39,6 +39,7 @@ data class BillEntity(
     val collectionTime: String,
     val isHandedOver: Boolean = false,
     val handoverUpdatedAt: Long? = null,
+    val isPaymentGiven: Boolean = false,
     val isDeleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis()
