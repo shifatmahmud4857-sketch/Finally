@@ -245,72 +245,84 @@ fun DashboardScreen(
             }
         }
 
-        // Row: Metrics #3 & #4 (Today customers paid & Monthly bills count)
+        // Row 1: Card 1 (Total saved customers) & Card 2 (Today's new bills paid)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MetricStatCard(
-                title = strings.todayCustomersPaid,
-                value = "${DateUtils.formatNumber(metrics.todayPayingCustomersCount, isBn)} ${strings.customersUnit}",
+                title = strings.totalSavedCustomers,
+                value = "${DateUtils.formatNumber(metrics.totalCustomersCount, isBn)} ${strings.customersUnit}",
                 icon = Icons.Filled.Groups,
                 accentColor = RoyalBlue,
                 accentBg = SkyBlueSoft,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_1_total_customers")
             )
             MetricStatCard(
-                title = strings.thisMonthBillsCount,
-                value = "${DateUtils.formatNumber(metrics.thisMonthBillsCount, isBn)} ${strings.billsUnit}",
-                icon = Icons.Filled.ReceiptLong,
-                accentColor = InfoIndigo,
-                accentBg = InfoIndigoBg,
-                modifier = Modifier.weight(1f)
+                title = strings.todayNewBillsPaid,
+                value = "${DateUtils.formatNumber(metrics.todayPayingCustomersCount, isBn)} ${strings.customersUnit}",
+                icon = Icons.Filled.TrendingUp,
+                accentColor = TealAccent,
+                accentBg = TealAccentBg,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_2_today_new_bills")
             )
         }
 
-        // Row: Metrics #5 & #6 (Today office handover & Total pending handover)
+        // Row 2: Card 3 (Today's total bill amount) & Card 4 (Today's office handover)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MetricStatCard(
-                title = strings.todayOfficeHandover,
+                title = strings.todayTotalBillAmount,
+                value = DateUtils.formatMoney(metrics.todayTotalCollection, isBn),
+                icon = Icons.Filled.AccountBalanceWallet,
+                accentColor = InfoIndigo,
+                accentBg = InfoIndigoBg,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_3_today_total_amount")
+            )
+            MetricStatCard(
+                title = strings.todayOfficeHandoverLabel,
                 value = DateUtils.formatMoney(metrics.todayOfficeHandoverAmount, isBn),
                 icon = Icons.Filled.CheckCircle,
                 accentColor = SuccessGreen,
                 accentBg = SuccessGreenBg,
-                modifier = Modifier.weight(1f)
-            )
-            MetricStatCard(
-                title = strings.totalPendingHandover,
-                value = DateUtils.formatMoney(metrics.totalPendingHandoverAmount, isBn),
-                icon = Icons.Filled.HourglassTop,
-                accentColor = WarningOrange,
-                accentBg = WarningOrangeBg,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_4_today_office_handover")
             )
         }
 
-        // Row: Metrics #7 & #9 (Today's new bills count & This month pending office handover)
+        // Row 3: Card 5 (This month's total bill amount) & Card 6 (This month's pending office handover)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             MetricStatCard(
-                title = strings.todayNewBillsCount,
-                value = "${DateUtils.formatNumber(metrics.todayNewBillsCount, isBn)} ${strings.billsUnit}",
-                icon = Icons.Filled.TrendingUp,
-                accentColor = TealAccent,
-                accentBg = TealAccentBg,
-                modifier = Modifier.weight(1f)
+                title = strings.thisMonthTotalBillAmount,
+                value = DateUtils.formatMoney(metrics.thisMonthTotalCollection, isBn),
+                icon = Icons.Filled.ReceiptLong,
+                accentColor = NavyPrimary,
+                accentBg = SkyBlueSoft,
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_5_month_total_amount")
             )
             MetricStatCard(
-                title = strings.thisMonthPendingHandover,
+                title = strings.thisMonthPendingHandoverLabel,
                 value = DateUtils.formatMoney(metrics.thisMonthPendingHandoverAmount, isBn),
                 icon = Icons.Filled.PendingActions,
                 accentColor = WarningOrange,
                 accentBg = WarningOrangeBg,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("dashboard_card_6_month_pending_handover")
             )
         }
 

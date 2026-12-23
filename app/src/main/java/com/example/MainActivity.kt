@@ -233,6 +233,7 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                 }
                 composable(Routes.NEW_BILL) {
                     NewBillScreen(
+                        customers = customers,
                         onLookupCustomer = { id -> viewModel.lookupCustomer(id) },
                         onCollectBill = { id, name, addr, amt, date, override ->
                             viewModel.collectBill(id, name, addr, amt, date, override)

@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.material.icons.Icons
@@ -233,6 +235,7 @@ fun CustomerIdInputField(
     enabled: Boolean = true,
     isError: Boolean = false,
     supportingText: String? = null,
+    inputFocusRequester: FocusRequester? = null,
     modifier: Modifier = Modifier
 ) {
     var isFocused by remember { mutableStateOf(false) }
@@ -321,6 +324,13 @@ fun CustomerIdInputField(
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(
+                            if (inputFocusRequester != null) {
+                                Modifier.focusRequester(inputFocusRequester)
+                            } else {
+                                Modifier
+                            }
+                        )
                         .onFocusChanged { isFocused = it.isFocused }
                         .testTag("customer_id_input")
                 )

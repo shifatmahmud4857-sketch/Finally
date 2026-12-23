@@ -1,6 +1,8 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +19,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PersonAdd
@@ -26,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -43,9 +47,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppConstants
 import com.example.data.CustomerEntity
@@ -60,6 +68,7 @@ import com.example.ui.components.SuccessAlertBanner
 import com.example.ui.theme.BackgroundIce
 import com.example.ui.theme.BorderSlate
 import com.example.ui.theme.NavyPrimary
+import com.example.ui.theme.PlusJakartaSansFontFamily
 import com.example.ui.theme.RoyalBlue
 import com.example.ui.theme.SkyBlueSoft
 import com.example.ui.theme.SuccessGreen
@@ -67,8 +76,10 @@ import com.example.ui.theme.SuccessGreenBg
 import com.example.ui.theme.SurfaceWhite
 import com.example.ui.theme.TextDarkNavy
 import com.example.ui.theme.TextMuted
+import com.example.ui.theme.TextSecondary
 import com.example.util.DateUtils
 import com.example.util.LocalStrings
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -78,6 +89,7 @@ import kotlinx.coroutines.launch
  */
 @Composable
 fun NewBillScreen(
+    customers: List<CustomerEntity> = emptyList(),
     onLookupCustomer: suspend (String) -> CustomerEntity?,
     onCollectBill: suspend (
         idSuffix: String,
@@ -92,6 +104,9 @@ fun NewBillScreen(
 ) {
     val strings = LocalStrings.current
     val scope = rememberCoroutineScope()
+    val scrollState = rememberScrollState()
+    val customerIdFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     var idSuffix by remember { mutableStateOf("") }
     var customerName by remember { mutableStateOf("") }
@@ -101,9 +116,29 @@ fun NewBillScreen(
     var collectionDate by remember { mutableStateOf(DateUtils.todayIso()) }
 
     var loadedCustomer by remember { mutableStateOf<CustomerEntity?>(null) }
+    var nameSearchActive by remember { mutableStateOf(false) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
     var successMsg by remember { mutableStateOf<String?>(null) }
     var showSameMonthDialog by remember { mutableStateOf(false) }
+
+    fun applyCustomerDetails(customer: CustomerEntity, updateId: Boolean, updateName: Boolean) {
+        loadedCustomer = customer
+        if (updateId) {
+            idSuffix = customer.customerId.removePrefix(AppConstants.CUSTOMER_ID_PREFIX)
+        }
+        if (updateName) {
+            customerName = customer.name
+        }
+        selectedAddress = customer.address
+        if (customer.monthlyBillAmount in AppConstants.PRESET_BILL_AMOUNTS) {
+            amountOption = customer.monthlyBillAmount.toString()
+            customAmountText = ""
+        } else {
+            amountOption = "CUSTOM"
+            customAmountText = customer.monthlyBillAmount.toString()
+        }
+        errorMsg = null
+    }
 
     // Automatically look up saved customer details when Customer ID changes
     LaunchedEffect(idSuffix) {
@@ -114,16 +149,47 @@ fun NewBillScreen(
         val found = onLookupCustomer(idSuffix)
         loadedCustomer = found
         if (found != null) {
-            customerName = found.name
-            selectedAddress = found.address
-            if (found.monthlyBillAmount in AppConstants.PRESET_BILL_AMOUNTS) {
-                amountOption = found.monthlyBillAmount.toString()
-                customAmountText = ""
-            } else {
-                amountOption = "CUSTOM"
-                customAmountText = found.monthlyBillAmount.toString()
-            }
-            errorMsg = null
+            nameSearchActive = false
+            applyCustomerDetails(found, updateId = false, updateName = true)
+        }
+    }
+
+    // Match saved active customers by typed name, sorted sequentially by Customer ID
+    val matchingCustomers = remember(customers, customerName) {
+        val query = customerName.trim()
+        if (query.isEmpty()) {
+            emptyList()
+        } else {
+            customers
+                .filter { !it.isDeleted && it.name.contains(query, ignoreCase = true) }
+                .sortedWith(
+                    compareBy<CustomerEntity>(
+                        {
+                            it.customerId
+                                .removePrefix(AppConstants.CUSTOMER_ID_PREFIX)
+                                .toIntOrNull() ?: Int.MAX_VALUE
+                        },
+                        { it.customerId }
+                    )
+                )
+        }
+    }
+
+    // Auto-fill customer ID and details when typing a unique exact full name match
+    LaunchedEffect(matchingCustomers, nameSearchActive, customerName) {
+        if (!nameSearchActive) return@LaunchedEffect
+        val query = customerName.trim()
+        if (query.isEmpty()) return@LaunchedEffect
+        if (matchingCustomers.size == 1 &&
+            matchingCustomers.first().name.trim().equals(query, ignoreCase = true) &&
+            (idSuffix.isBlank() || loadedCustomer != null)
+        ) {
+            nameSearchActive = false
+            applyCustomerDetails(
+                customer = matchingCustomers.first(),
+                updateId = true,
+                updateName = false
+            )
         }
     }
 
@@ -143,6 +209,7 @@ fun NewBillScreen(
         customAmountText = ""
         collectionDate = DateUtils.todayIso()
         loadedCustomer = null
+        nameSearchActive = false
         errorMsg = null
     }
 
@@ -169,6 +236,10 @@ fun NewBillScreen(
                     successMsg = msg
                     onShowMessage(msg)
                     clearForm()
+                    scrollState.animateScrollTo(0)
+                    delay(80)
+                    customerIdFocusRequester.requestFocus()
+                    keyboardController?.show()
                 }
                 is SaveBillResult.DuplicateBill -> {
                     if (res.reason == "SAME_DATE") {
@@ -188,7 +259,7 @@ fun NewBillScreen(
         modifier = modifier
             .fillMaxSize()
             .background(BackgroundIce)
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scrollState)
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
@@ -250,7 +321,8 @@ fun NewBillScreen(
                         successMsg = null
                     },
                     label = strings.customerId,
-                    hint = strings.customerIdSuffixHint
+                    hint = strings.customerIdSuffixHint,
+                    inputFocusRequester = customerIdFocusRequester
                 )
 
                 // Auto-fill status indicator
@@ -283,11 +355,12 @@ fun NewBillScreen(
                     }
                 }
 
-                // 2. Customer Name
+                // 2. Customer Name (with automatic lookup from saved customers)
                 OutlinedTextField(
                     value = customerName,
                     onValueChange = {
                         customerName = it
+                        nameSearchActive = it.isNotBlank()
                         errorMsg = null
                     },
                     singleLine = true,
@@ -306,6 +379,102 @@ fun NewBillScreen(
                         .fillMaxWidth()
                         .testTag("customer_name_input")
                 )
+
+                // Sequential match list showing Customer ID, Name, and Address
+                if (nameSearchActive && customerName.isNotBlank() && matchingCustomers.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                            .background(SurfaceWhite)
+                            .testTag("customer_name_suggestions_list")
+                    ) {
+                        Surface(
+                            color = SkyBlueSoft,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = strings.matchingCustomersHint,
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    color = NavyPrimary,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            )
+                        }
+                        matchingCustomers.forEachIndexed { index, match ->
+                            if (index > 0) {
+                                HorizontalDivider(color = BorderSlate)
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        nameSearchActive = false
+                                        successMsg = null
+                                        applyCustomerDetails(
+                                            customer = match,
+                                            updateId = true,
+                                            updateName = true
+                                        )
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    .testTag("customer_name_match_${match.customerId}"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Surface(
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = NavyPrimary
+                                ) {
+                                    Text(
+                                        text = match.customerId,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = PlusJakartaSansFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        text = match.name,
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = TextDarkNavy,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Filled.LocationOn,
+                                            contentDescription = null,
+                                            tint = TextMuted,
+                                            modifier = Modifier.size(13.dp)
+                                        )
+                                        Text(
+                                            text = match.address,
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                color = TextSecondary
+                                            ),
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
                 // 3. Address Dropdown (Exact 9 fixed areas)
                 AddressDropdownField(
