@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AssignmentTurnedIn
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
@@ -27,6 +29,7 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -39,10 +42,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.BillEntity
 import com.example.data.HandoverAuditEntity
@@ -66,6 +71,12 @@ import com.example.ui.theme.WarningOrange
 import com.example.util.DateUtils
 import com.example.util.LocalStrings
 
+private enum class HandoverPeriod {
+    DAILY,
+    WEEKLY,
+    MONTHLY
+}
+
 @Composable
 fun OfficeHandoverScreen(
     allBills: List<BillEntity>,
@@ -76,22 +87,50 @@ fun OfficeHandoverScreen(
     val strings = LocalStrings.current
     val isBn = strings.isBengali
 
+    var selectedPeriod by remember { mutableStateOf(HandoverPeriod.DAILY) }
     var selectedDate by remember { mutableStateOf(DateUtils.todayIso()) }
     var showAuditDialog by remember { mutableStateOf(false) }
 
-    val dayBills = remember(allBills, selectedDate) {
-        allBills.filter { it.collectionDate == selectedDate }
+    val weekStart = remember(selectedDate) { DateUtils.shiftDate(selectedDate, -6) }
+    val selectedMonth = remember(selectedDate) { DateUtils.extractYearMonth(selectedDate) }
+
+    val periodBills = remember(allBills, selectedPeriod, selectedDate, weekStart, selectedMonth) {
+        when (selectedPeriod) {
+            HandoverPeriod.DAILY -> allBills.filter { it.collectionDate == selectedDate }
+            HandoverPeriod.WEEKLY -> allBills.filter { it.collectionDate in weekStart..selectedDate }
+            HandoverPeriod.MONTHLY -> allBills.filter { it.collectionMonth == selectedMonth }
+        }
     }
-    val dayAudits = remember(handoverAudits, selectedDate) {
-        handoverAudits.filter { it.collectionDate == selectedDate }
+    val periodAudits = remember(handoverAudits, selectedPeriod, selectedDate, weekStart, selectedMonth) {
+        when (selectedPeriod) {
+            HandoverPeriod.DAILY -> handoverAudits.filter { it.collectionDate == selectedDate }
+            HandoverPeriod.WEEKLY -> handoverAudits.filter { it.collectionDate in weekStart..selectedDate }
+            HandoverPeriod.MONTHLY -> handoverAudits.filter { DateUtils.extractYearMonth(it.collectionDate) == selectedMonth }
+        }
     }
 
-    val totalCollected = dayBills.sumOf { it.billAmount }
-    val totalCount = dayBills.size
-    val handedOverBills = dayBills.filter { it.isHandedOver }
-    val pendingBills = dayBills.filter { !it.isHandedOver }
+    val totalCollected = periodBills.sumOf { it.billAmount }
+    val totalCount = periodBills.size
+    val handedOverBills = periodBills.filter { it.isHandedOver }
+    val pendingBills = periodBills.filter { !it.isHandedOver }
     val handedOverAmount = handedOverBills.sumOf { it.billAmount }
     val pendingAmount = pendingBills.sumOf { it.billAmount }
+
+    val reportTitle = when (selectedPeriod) {
+        HandoverPeriod.DAILY -> strings.dailyClosingReport
+        HandoverPeriod.WEEKLY -> strings.weeklyClosingReport
+        HandoverPeriod.MONTHLY -> strings.monthlyClosingReport
+    }
+    val reportRangeLabel = when (selectedPeriod) {
+        HandoverPeriod.DAILY -> DateUtils.formatDisplayDate(selectedDate, isBn)
+        HandoverPeriod.WEEKLY -> "${DateUtils.formatDisplayDate(weekStart, isBn)} – ${DateUtils.formatDisplayDate(selectedDate, isBn)}"
+        HandoverPeriod.MONTHLY -> DateUtils.formatMonthYear(selectedMonth, isBn)
+    }
+    val emptyMessage = when (selectedPeriod) {
+        HandoverPeriod.DAILY -> strings.noBillsOnDate
+        HandoverPeriod.WEEKLY -> strings.noBillsInWeek
+        HandoverPeriod.MONTHLY -> strings.noBillsInMonth
+    }
 
     LazyColumn(
         modifier = modifier
@@ -100,13 +139,88 @@ fun OfficeHandoverScreen(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        // Daily / Weekly / Monthly Period Switcher
         item {
             Spacer(modifier = Modifier.height(6.dp))
-            DatePickerRow(
-                selectedIsoDate = selectedDate,
-                label = strings.collectionDate,
-                onDateSelected = { selectedDate = it }
-            )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = SurfaceWhite,
+                shadowElevation = 2.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("handover_period_tabs")
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val options = listOf(
+                        Triple(HandoverPeriod.DAILY, strings.periodDaily, "handover_tab_daily"),
+                        Triple(HandoverPeriod.WEEKLY, strings.periodWeekly, "handover_tab_weekly"),
+                        Triple(HandoverPeriod.MONTHLY, strings.periodMonthly, "handover_tab_monthly")
+                    )
+                    options.forEach { (period, label, tag) ->
+                        val isSelected = selectedPeriod == period
+                        Surface(
+                            shape = RoundedCornerShape(11.dp),
+                            color = if (isSelected) NavyPrimary else Color.Transparent,
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(11.dp))
+                                .clickable { selectedPeriod = period }
+                                .testTag(tag)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    color = if (isSelected) Color.White else TextSecondary,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                                    ),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Date / Week / Month Selector
+        item {
+            when (selectedPeriod) {
+                HandoverPeriod.DAILY -> {
+                    DatePickerRow(
+                        selectedIsoDate = selectedDate,
+                        label = strings.collectionDate,
+                        onDateSelected = { selectedDate = it }
+                    )
+                }
+                HandoverPeriod.WEEKLY -> {
+                    PeriodStepperCard(
+                        label = strings.selectedWeekRange,
+                        value = reportRangeLabel,
+                        prevTag = "handover_prev_week",
+                        nextTag = "handover_next_week",
+                        onPrevious = { selectedDate = DateUtils.shiftDate(selectedDate, -7) },
+                        onNext = { selectedDate = DateUtils.shiftDate(selectedDate, 7) }
+                    )
+                }
+                HandoverPeriod.MONTHLY -> {
+                    PeriodStepperCard(
+                        label = strings.selectedMonthLabel,
+                        value = reportRangeLabel,
+                        prevTag = "handover_prev_month",
+                        nextTag = "handover_next_month",
+                        onPrevious = { selectedDate = "${DateUtils.shiftMonth(selectedMonth, -1)}-01" },
+                        onNext = { selectedDate = "${DateUtils.shiftMonth(selectedMonth, 1)}-01" }
+                    )
+                }
+            }
         }
 
         // Clarification note: Pending handover ≠ customer due
@@ -153,18 +267,17 @@ fun OfficeHandoverScreen(
                             )
                             .padding(horizontal = 16.dp, vertical = 12.dp)
                     ) {
-                        Row(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = strings.dailyClosingReport,
+                                text = reportTitle,
                                 color = Color.White,
                                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
                             )
                             Text(
-                                text = DateUtils.formatDisplayDate(selectedDate, isBn),
+                                text = reportRangeLabel,
                                 color = Color.White.copy(alpha = 0.85f),
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -238,7 +351,7 @@ fun OfficeHandoverScreen(
                             Icon(Icons.Filled.History, contentDescription = null, modifier = Modifier.size(18.dp), tint = RoyalBlue)
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${strings.handoverHistory} (${DateUtils.formatNumber(dayAudits.size, isBn)})",
+                                text = "${strings.handoverHistory} (${DateUtils.formatNumber(periodAudits.size, isBn)})",
                                 color = NavyPrimary,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -249,15 +362,15 @@ fun OfficeHandoverScreen(
         }
 
         // Bills List with Persistent Tick Mark Checkboxes
-        if (dayBills.isEmpty()) {
+        if (periodBills.isEmpty()) {
             item {
                 EmptyStateView(
                     icon = Icons.Filled.AssignmentTurnedIn,
-                    message = strings.noBillsOnDate
+                    message = emptyMessage
                 )
             }
         } else {
-            items(dayBills, key = { it.id }) { bill ->
+            items(periodBills, key = { it.id }) { bill ->
                 Card(
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = SurfaceWhite),
@@ -304,7 +417,11 @@ fun OfficeHandoverScreen(
                                 color = TextDarkNavy
                             )
                             Text(
-                                text = bill.address,
+                                text = if (selectedPeriod == HandoverPeriod.DAILY) {
+                                    bill.address
+                                } else {
+                                    "${bill.address} • ${DateUtils.formatDisplayDate(bill.collectionDate, isBn)}"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = TextMuted
                             )
@@ -330,11 +447,11 @@ fun OfficeHandoverScreen(
             containerColor = SurfaceWhite,
             title = { Text(strings.handoverHistory, fontWeight = FontWeight.Bold, color = NavyPrimary) },
             text = {
-                if (dayAudits.isEmpty()) {
+                if (periodAudits.isEmpty()) {
                     Text(strings.noAuditLogs, color = TextMuted)
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        dayAudits.take(15).forEach { audit ->
+                        periodAudits.take(15).forEach { audit ->
                             Column {
                                 Text(
                                     text = "${audit.customerId} • ${audit.customerName} (${DateUtils.formatMoney(audit.billAmount, isBn)})",
@@ -363,6 +480,71 @@ fun OfficeHandoverScreen(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun PeriodStepperCard(
+    label: String,
+    value: String,
+    prevTag: String,
+    nextTag: String,
+    onPrevious: () -> Unit,
+    onNext: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = SurfaceWhite,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(
+                onClick = onPrevious,
+                modifier = Modifier.testTag(prevTag)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                    contentDescription = "Previous",
+                    tint = NavyPrimary
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.weight(1f)
+            ) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted
+                )
+                Text(
+                    text = value,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = TextDarkNavy
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            IconButton(
+                onClick = onNext,
+                modifier = Modifier.testTag(nextTag)
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = "Next",
+                    tint = NavyPrimary
+                )
+            }
+        }
     }
 }
 

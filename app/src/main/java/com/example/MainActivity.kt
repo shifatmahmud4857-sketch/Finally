@@ -206,7 +206,9 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onBackClick = { navController.popBackStack() },
                     showLanguageSwitch = true,
-                    onToggleLanguage = { viewModel.toggleLanguage() }
+                    onToggleLanguage = { viewModel.toggleLanguage() },
+                    showLockButton = true,
+                    onLockClick = { viewModel.lockNow() }
                 )
             },
             bottomBar = {

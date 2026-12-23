@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material3.Card
@@ -97,6 +98,8 @@ fun NavyGradientHeader(
     onBackClick: (() -> Unit)? = null,
     showLanguageSwitch: Boolean = false,
     onToggleLanguage: (() -> Unit)? = null,
+    showLockButton: Boolean = false,
+    onLockClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
@@ -155,41 +158,61 @@ fun NavyGradientHeader(
                 modifier = Modifier.weight(1f)
             )
 
-            if (showLanguageSwitch && onToggleLanguage != null) {
-                Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.White.copy(alpha = 0.16f),
-                    modifier = Modifier
-                        .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(24.dp))
-                        .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
-                        .clickable(onClick = onToggleLanguage)
-                        .testTag("language_switch_button")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                if (showLanguageSwitch && onToggleLanguage != null) {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = Color.White.copy(alpha = 0.16f),
+                        modifier = Modifier
+                            .minimumInteractiveComponentSize()
+                            .clip(RoundedCornerShape(24.dp))
+                            .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                            .clickable(onClick = onToggleLanguage)
+                            .testTag("language_switch_button")
                     ) {
-                        Text(
-                            text = if (strings.isBengali) "BN" else "EN",
-                            color = Color.White,
-                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
-                        )
-                        Text(
-                            text = "|",
-                            color = Color.White.copy(alpha = 0.5f),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                        Text(
-                            text = if (strings.isBengali) "EN" else "BN",
-                            color = Color.White.copy(alpha = 0.72f),
-                            style = MaterialTheme.typography.labelSmall
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = if (strings.isBengali) "BN" else "EN",
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                            Text(
+                                text = "|",
+                                color = Color.White.copy(alpha = 0.5f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            Text(
+                                text = if (strings.isBengali) "EN" else "BN",
+                                color = Color.White.copy(alpha = 0.72f),
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                }
+                if (showLockButton && onLockClick != null) {
+                    IconButton(
+                        onClick = onLockClick,
+                        modifier = Modifier.testTag("header_lock_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lock,
+                            contentDescription = strings.lockNow,
+                            tint = Color.White
                         )
                     }
                 }
-            } else {
-                Spacer(modifier = Modifier.width(48.dp))
+                if (!(showLanguageSwitch && onToggleLanguage != null) &&
+                    !(showLockButton && onLockClick != null)
+                ) {
+                    Spacer(modifier = Modifier.width(48.dp))
+                }
             }
         }
     }
