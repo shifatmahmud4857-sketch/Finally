@@ -103,6 +103,7 @@ fun OfficeHandoverScreen(
     var selectedStatusFilter by remember { mutableStateOf(HandoverStatusFilter.ALL) }
     var selectedDate by remember { mutableStateOf(DateUtils.todayIso()) }
     var showAuditDialog by remember { mutableStateOf(false) }
+    var billToUncheck by remember { mutableStateOf<BillEntity?>(null) }
 
     val weekStart = remember(selectedDate) { DateUtils.shiftDate(selectedDate, -6) }
     val selectedMonth = remember(selectedDate) { DateUtils.extractYearMonth(selectedDate) }
@@ -281,6 +282,7 @@ fun OfficeHandoverScreen(
                     DatePickerRow(
                         selectedIsoDate = selectedDate,
                         label = strings.collectionDate,
+                        compact = true,
                         onDateSelected = { selectedDate = it }
                     )
                 }
@@ -302,33 +304,6 @@ fun OfficeHandoverScreen(
                         nextTag = "handover_next_month",
                         onPrevious = { selectedDate = "${DateUtils.shiftMonth(selectedMonth, -1)}-01" },
                         onNext = { selectedDate = "${DateUtils.shiftMonth(selectedMonth, 1)}-01" }
-                    )
-                }
-            }
-        }
-
-        // Clarification note: Pending handover ≠ customer due
-        item {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = SkyBlueSoft,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Info,
-                        contentDescription = null,
-                        tint = RoyalBlue,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = strings.handoverNote,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = NavyPrimary
                     )
                 }
             }
@@ -475,7 +450,6 @@ fun OfficeHandoverScreen(
                     elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { onToggleHandover(bill, !bill.isHandedOver) }
                         .testTag("handover_item_${bill.customerId}")
                 ) {
                     Row(
@@ -486,7 +460,13 @@ fun OfficeHandoverScreen(
                     ) {
                         Checkbox(
                             checked = bill.isHandedOver,
-                            onCheckedChange = { checked -> onToggleHandover(bill, checked) },
+                            onCheckedChange = { checked ->
+                                if (checked) {
+                                    onToggleHandover(bill, true)
+                                } else {
+                                    billToUncheck = bill
+                                }
+                            },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = SuccessGreen,
                                 uncheckedColor = WarningOrange
@@ -552,7 +532,78 @@ fun OfficeHandoverScreen(
             }
         }
 
+        // Clarification note at the bottom (Pending handover ≠ customer due)
+        item {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = SkyBlueSoft,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Info,
+                        contentDescription = null,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = strings.handoverNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = NavyPrimary
+                    )
+                }
+            }
+        }
+
         item { DeveloperFooter() }
+    }
+
+    billToUncheck?.let { target ->
+        AlertDialog(
+            onDismissRequest = { billToUncheck = null },
+            containerColor = SurfaceWhite,
+            title = {
+                Text(
+                    text = strings.uncheckHandoverTitle,
+                    fontWeight = FontWeight.Bold,
+                    color = WarningOrange
+                )
+            },
+            text = {
+                Text(
+                    text = if (isBn) {
+                        "আপনি কি ${target.customerId} (${target.customerName})-এর ${DateUtils.formatMoney(target.billAmount, true)} টাকার অফিস জমা টিক মার্ক তুলে নিতে চান?"
+                    } else {
+                        "Do you want to remove the office handover tick mark for ${target.customerId} (${target.customerName}) - ${DateUtils.formatMoney(target.billAmount, false)}?"
+                    },
+                    color = TextDarkNavy
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onToggleHandover(target, false)
+                        billToUncheck = null
+                    },
+                    modifier = Modifier.testTag("confirm_uncheck_handover_button")
+                ) {
+                    Text(
+                        text = strings.uncheckHandoverConfirm,
+                        color = DangerRed,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { billToUncheck = null }) {
+                    Text(strings.cancel, color = TextSecondary)
+                }
+            }
+        )
     }
 
     if (showAuditDialog) {

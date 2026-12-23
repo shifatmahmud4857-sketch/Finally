@@ -262,7 +262,7 @@ fun DashboardScreen(
             )
             MetricStatCard(
                 title = strings.todayNewBillsPaid,
-                value = "${DateUtils.formatNumber(metrics.todayPayingCustomersCount, isBn)} ${strings.customersUnit}",
+                value = "${DateUtils.formatNumber(metrics.todayNewBillsCount, isBn)} ${strings.billsUnit}",
                 icon = Icons.Filled.TrendingUp,
                 accentColor = TealAccent,
                 accentBg = TealAccentBg,

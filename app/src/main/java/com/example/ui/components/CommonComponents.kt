@@ -549,51 +549,100 @@ fun DatePickerRow(
     selectedIsoDate: String,
     label: String,
     onDateSelected: (String) -> Unit,
+    compact: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val strings = LocalStrings.current
     var showPicker by remember { mutableStateOf(false) }
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(if (compact) 11.dp else 14.dp),
         color = SurfaceWhite,
         modifier = modifier
             .fillMaxWidth()
-            .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
+            .border(1.dp, BorderSlate, RoundedCornerShape(if (compact) 11.dp else 14.dp))
+            .clip(RoundedCornerShape(if (compact) 11.dp else 14.dp))
             .clickable { showPicker = true }
             .testTag("date_picker_button")
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
+        if (compact) {
+            Row(
                 modifier = Modifier
-                    .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(SkyBlueSoft),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = Icons.Filled.CalendarToday,
-                    contentDescription = label,
-                    tint = RoyalBlue,
-                    modifier = Modifier.size(20.dp)
+                Box(
+                    modifier = Modifier
+                        .size(28.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(SkyBlueSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CalendarToday,
+                        contentDescription = label,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(15.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = DateUtils.formatDisplayDate(selectedIsoDate, strings.isBengali),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = TextDarkNavy
+                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                    color = TextDarkNavy,
+                    maxLines = 1
+                )
+                Spacer(modifier = Modifier.width(2.dp))
+                Icon(
+                    Icons.Filled.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
                 )
             }
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = TextSecondary)
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(SkyBlueSoft),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.CalendarToday,
+                        contentDescription = label,
+                        tint = RoyalBlue,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                    Text(
+                        text = DateUtils.formatDisplayDate(selectedIsoDate, strings.isBengali),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = TextDarkNavy
+                    )
+                }
+                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = TextSecondary)
+            }
         }
     }
 
