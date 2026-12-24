@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun PdfReportsScreen(
     bills: List<BillEntity>,
+    username: String,
     onSavePdf: suspend (PdfReportGenerator.ReportContent, Uri) -> Result<Unit>,
     onSharePdf: suspend (PdfReportGenerator.ReportContent) -> Result<Intent>,
     onPrintPdf: suspend (PdfReportGenerator.ReportContent) -> Result<Unit>,
@@ -89,7 +90,7 @@ fun PdfReportsScreen(
 
     val weekStart = remember(selectedDate) { DateUtils.shiftDate(selectedDate, -6) }
 
-    val reportContent = remember(selectedType, selectedDate, weekStart, selectedMonth, selectedYear, customerSuffix, bills, isBn) {
+    val reportContent = remember(selectedType, selectedDate, weekStart, selectedMonth, selectedYear, customerSuffix, bills, isBn, username) {
         val targetBills = when (selectedType) {
             "DAILY", "HANDOVER" -> bills.filter { it.collectionDate == selectedDate }
             "WEEKLY" -> bills.filter { it.collectionDate in weekStart..selectedDate }
@@ -135,7 +136,8 @@ fun PdfReportsScreen(
             subtitle = subtitle,
             summaryPairs = summary,
             bills = targetBills,
-            isBengali = isBn
+            isBengali = isBn,
+            username = username
         )
     }
 

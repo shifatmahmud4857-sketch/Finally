@@ -309,6 +309,7 @@ private fun MainAppShell(viewModel: BillCollectViewModel) {
                 composable(Routes.PDF_REPORTS) {
                     PdfReportsScreen(
                         bills = bills,
+                        username = prefs.username,
                         onSavePdf = { report, uri -> viewModel.savePdf(report, uri) },
                         onSharePdf = { report -> viewModel.sharePdf(report) },
                         onPrintPdf = { report -> viewModel.printPdf(report) },

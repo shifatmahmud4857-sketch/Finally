@@ -40,7 +40,8 @@ object PdfReportGenerator {
         val subtitle: String,
         val summaryPairs: List<Pair<String, String>>,
         val bills: List<BillEntity>,
-        val isBengali: Boolean
+        val isBengali: Boolean,
+        val username: String = ""
     )
 
     fun generatePdfBytes(context: Context, report: ReportContent): File {
@@ -136,25 +137,42 @@ object PdfReportGenerator {
             c.drawText("Page $pageNum", PAGE_WIDTH - MARGIN - 40f, fy, mutedPaint)
         }
 
+        val userBadgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#1E3A5F") }
+        val userBadgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 10f
+            this.typeface = boldTypeface
+        }
+
         fun drawHeader(c: Canvas): Float {
             c.drawRoundRect(
                 RectF(MARGIN, 24f, PAGE_WIDTH - MARGIN, 92f),
                 12f, 12f, headerPaint
             )
             c.drawText(AppConstants.APP_NAME, MARGIN + 16f, 52f, whiteTitlePaint)
+            if (report.username.isNotBlank()) {
+                val userLabel = if (report.isBengali) "ইউজার: ${report.username}" else "User: ${report.username}"
+                val safeLabel = ellipsize(userLabel, userBadgeTextPaint, 220f)
+                val textWidth = userBadgeTextPaint.measureText(safeLabel)
+                val rightEdge = PAGE_WIDTH - MARGIN - 16f
+                val badgeRect = RectF(rightEdge - textWidth - 18f, 34f, rightEdge, 58f)
+                c.drawRoundRect(badgeRect, 12f, 12f, userBadgeBgPaint)
+                c.drawText(safeLabel, badgeRect.left + 9f, 50f, userBadgeTextPaint)
+            }
             c.drawText(report.title, MARGIN + 16f, 70f, whiteSubPaint)
             c.drawText(report.subtitle, MARGIN + 16f, 84f, whiteSubPaint)
             return 108f
         }
 
         // Column X offsets relative to MARGIN (usable width = 543pt)
+        // Order: ID | Name | Payment | Address | Date | Amount | Handover
         val colId = MARGIN + 4f           // width ~48
         val colName = MARGIN + 54f        // width ~90
-        val colArea = MARGIN + 148f       // width ~88
-        val colDate = MARGIN + 240f       // width ~58
-        val colAmount = MARGIN + 302f     // width ~58
-        val colPayment = MARGIN + 366f    // width ~94
-        val colHandover = MARGIN + 466f   // width ~75
+        val colPayment = MARGIN + 148f    // width ~94
+        val colArea = MARGIN + 246f       // width ~88
+        val colDate = MARGIN + 338f       // width ~58
+        val colAmount = MARGIN + 400f     // width ~60
+        val colHandover = MARGIN + 464f   // width ~75
 
         fun drawTableHeader(c: Canvas, y: Float): Float {
             c.drawRect(MARGIN, y, PAGE_WIDTH - MARGIN, y + 22f, accentPaint)
@@ -165,10 +183,10 @@ object PdfReportGenerator {
             }
             c.drawText("ID", colId, y + 14f, hp)
             c.drawText(if (report.isBengali) "নাম" else "Name", colName, y + 14f, hp)
+            c.drawText(if (report.isBengali) "পেমেন্ট" else "Payment", colPayment, y + 14f, hp)
             c.drawText(if (report.isBengali) "এলাকা" else "Address", colArea, y + 14f, hp)
             c.drawText(if (report.isBengali) "তারিখ" else "Date", colDate, y + 14f, hp)
             c.drawText(if (report.isBengali) "বিল" else "Amount", colAmount, y + 14f, hp)
-            c.drawText(if (report.isBengali) "পেমেন্ট" else "Payment", colPayment, y + 14f, hp)
             c.drawText(if (report.isBengali) "অফিস জমা" else "Handover", colHandover, y + 14f, hp)
             return y + 22f
         }
@@ -232,17 +250,17 @@ object PdfReportGenerator {
 
             canvas.drawText(ellipsize(bill.customerId, textBoldPaint, 48f), colId, y + 13f, textBoldPaint)
             canvas.drawText(ellipsize(bill.customerName, textPaint, 90f), colName, y + 13f, textPaint)
-            canvas.drawText(ellipsize(bill.address, textPaint, 88f), colArea, y + 13f, textPaint)
-            canvas.drawText(ellipsize(bill.collectionDate, textPaint, 58f), colDate, y + 13f, textPaint)
-            canvas.drawText(ellipsize(amountStr, textBoldPaint, 58f), colAmount, y + 13f, textBoldPaint)
             canvas.drawText(
                 ellipsize(paymentStr, if (bill.isPaymentGiven) greenPaint else redPaint, 94f),
                 colPayment,
                 y + 13f,
                 if (bill.isPaymentGiven) greenPaint else redPaint
             )
+            canvas.drawText(ellipsize(bill.address, textPaint, 88f), colArea, y + 13f, textPaint)
+            canvas.drawText(ellipsize(bill.collectionDate, textPaint, 58f), colDate, y + 13f, textPaint)
+            canvas.drawText(ellipsize(amountStr, textBoldPaint, 60f), colAmount, y + 13f, textBoldPaint)
             canvas.drawText(
-                ellipsize(handoverStr, if (bill.isHandedOver) greenPaint else orangePaint, 72f),
+                ellipsize(handoverStr, if (bill.isHandedOver) greenPaint else orangePaint, 75f),
                 colHandover,
                 y + 13f,
                 if (bill.isHandedOver) greenPaint else orangePaint
