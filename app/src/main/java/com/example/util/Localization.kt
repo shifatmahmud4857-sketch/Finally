@@ -191,6 +191,7 @@ data class AppStrings(
     // PDF Reports
     val pdfReportsSubtitle: String,
     val reportDaily: String,
+    val reportWeekly: String,
     val reportMonthly: String,
     val reportYearly: String,
     val reportOfficeHandover: String,
@@ -444,6 +445,7 @@ val BengaliStrings = AppStrings(
     editExpense = "খরচ এডিট করুন",
     pdfReportsSubtitle = "রিপোর্ট তৈরি, Save, Share ও Print করুন",
     reportDaily = "দৈনিক কালেকশন রিপোর্ট",
+    reportWeekly = "সাপ্তাহিক কালেকশন রিপোর্ট",
     reportMonthly = "মাসিক কালেকশন রিপোর্ট",
     reportYearly = "বার্ষিক কালেকশন রিপোর্ট",
     reportOfficeHandover = "অফিস হ্যান্ডওভার রিপোর্ট",
@@ -688,6 +690,7 @@ val EnglishStrings = AppStrings(
     editExpense = "Edit Expense",
     pdfReportsSubtitle = "Generate, save, share, and print PDF reports",
     reportDaily = "Daily Collection Report",
+    reportWeekly = "Weekly Collection Report",
     reportMonthly = "Monthly Collection Report",
     reportYearly = "Yearly Collection Report",
     reportOfficeHandover = "Office Handover Report",

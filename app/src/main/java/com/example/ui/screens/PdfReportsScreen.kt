@@ -81,15 +81,18 @@ fun PdfReportsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
-    var selectedType by remember { mutableStateOf("DAILY") } // DAILY | MONTHLY | YEARLY | HANDOVER | CUSTOMER
+    var selectedType by remember { mutableStateOf("DAILY") } // DAILY | WEEKLY | MONTHLY | YEARLY | HANDOVER | CUSTOMER
     var selectedDate by remember { mutableStateOf(DateUtils.todayIso()) }
     var selectedMonth by remember { mutableStateOf(DateUtils.currentMonthIso()) }
     var selectedYear by remember { mutableIntStateOf(DateUtils.currentYear()) }
     var customerSuffix by remember { mutableStateOf("") }
 
-    val reportContent = remember(selectedType, selectedDate, selectedMonth, selectedYear, customerSuffix, bills, isBn) {
+    val weekStart = remember(selectedDate) { DateUtils.shiftDate(selectedDate, -6) }
+
+    val reportContent = remember(selectedType, selectedDate, weekStart, selectedMonth, selectedYear, customerSuffix, bills, isBn) {
         val targetBills = when (selectedType) {
             "DAILY", "HANDOVER" -> bills.filter { it.collectionDate == selectedDate }
+            "WEEKLY" -> bills.filter { it.collectionDate in weekStart..selectedDate }
             "MONTHLY" -> bills.filter { it.collectionMonth == selectedMonth }
             "YEARLY" -> bills.filter { it.collectionYear == selectedYear.toString() }
             "CUSTOMER" -> {
@@ -100,6 +103,7 @@ fun PdfReportsScreen(
         }
         val title = when (selectedType) {
             "DAILY" -> strings.reportDaily
+            "WEEKLY" -> strings.reportWeekly
             "MONTHLY" -> strings.reportMonthly
             "YEARLY" -> strings.reportYearly
             "HANDOVER" -> strings.reportOfficeHandover
@@ -107,18 +111,23 @@ fun PdfReportsScreen(
         }
         val subtitle = when (selectedType) {
             "DAILY", "HANDOVER" -> "${strings.collectionDate}: ${DateUtils.formatDisplayDate(selectedDate, isBn)}"
+            "WEEKLY" -> "${strings.selectedWeekRange}: ${DateUtils.formatDisplayDate(weekStart, isBn)} – ${DateUtils.formatDisplayDate(selectedDate, isBn)}"
             "MONTHLY" -> "${strings.filterByMonth}: ${DateUtils.formatMonthYear(selectedMonth, isBn)}"
             "YEARLY" -> "${strings.filterByYear}: ${if (isBn) DateUtils.toBengaliDigits(selectedYear.toString()) else selectedYear}"
             else -> "${strings.customerId}: ${AppConstants.CUSTOMER_ID_PREFIX}$customerSuffix"
         }
         val handed = targetBills.filter { it.isHandedOver }.sumOf { it.billAmount }
         val pending = targetBills.filter { !it.isHandedOver }.sumOf { it.billAmount }
+        val paidCount = targetBills.count { it.isPaymentGiven }
+        val unpaidCount = targetBills.count { !it.isPaymentGiven }
         val summary = listOf(
             strings.totalCollected to DateUtils.formatMoney(targetBills.sumOf { it.billAmount }, isBn),
             strings.totalBillsCollected to "${DateUtils.formatNumber(targetBills.size, isBn)} ${strings.billsUnit}",
+            strings.payingCustomers to "${DateUtils.formatNumber(targetBills.map { it.customerId }.distinct().size, isBn)} ${strings.customersUnit}",
             strings.totalHandedOver to DateUtils.formatMoney(handed, isBn),
             strings.totalHandoverPending to DateUtils.formatMoney(pending, isBn),
-            strings.payingCustomers to "${DateUtils.formatNumber(targetBills.map { it.customerId }.distinct().size, isBn)} ${strings.customersUnit}"
+            strings.paymentCompletedBadge to "${DateUtils.formatNumber(paidCount, isBn)} ${strings.billsUnit}",
+            strings.paymentRequiredBadge to "${DateUtils.formatNumber(unpaidCount, isBn)} ${strings.billsUnit}"
         )
         PdfReportGenerator.ReportContent(
             fileName = "BillCollect_${selectedType}_${DateUtils.todayIso()}.pdf",
@@ -165,6 +174,7 @@ fun PdfReportsScreen(
             Column(modifier = Modifier.padding(12.dp)) {
                 listOf(
                     "DAILY" to strings.reportDaily,
+                    "WEEKLY" to strings.reportWeekly,
                     "MONTHLY" to strings.reportMonthly,
                     "YEARLY" to strings.reportYearly,
                     "HANDOVER" to strings.reportOfficeHandover,
@@ -192,6 +202,19 @@ fun PdfReportsScreen(
             Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 when (selectedType) {
                     "DAILY", "HANDOVER" -> DatePickerRow(selectedIsoDate = selectedDate, label = strings.collectionDate, onDateSelected = { selectedDate = it })
+                    "WEEKLY" -> Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TextButton(onClick = { selectedDate = DateUtils.shiftDate(selectedDate, -7) }) { Text("◀", color = RoyalBlue) }
+                        Text(
+                            "${DateUtils.formatDisplayDate(weekStart, isBn)} – ${DateUtils.formatDisplayDate(selectedDate, isBn)}",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                            color = NavyPrimary
+                        )
+                        TextButton(onClick = { selectedDate = DateUtils.shiftDate(selectedDate, 7) }) { Text("▶", color = RoyalBlue) }
+                    }
                     "MONTHLY" -> Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -225,6 +248,13 @@ fun PdfReportsScreen(
                     style = MaterialTheme.typography.titleMedium.copy(color = RoyalBlue, fontWeight = FontWeight.Bold)
                 )
                 Text(reportContent.subtitle, style = MaterialTheme.typography.labelSmall, color = TextMuted)
+                val previewPaid = reportContent.bills.count { it.isPaymentGiven }
+                val previewUnpaid = reportContent.bills.count { !it.isPaymentGiven }
+                Text(
+                    "${strings.paymentCompletedBadge}: ${DateUtils.formatNumber(previewPaid, isBn)}  •  ${strings.paymentRequiredBadge}: ${DateUtils.formatNumber(previewUnpaid, isBn)}",
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = TextDarkNavy
+                )
 
                 Button(
                     onClick = { savePdfLauncher.launch(reportContent.fileName) },
